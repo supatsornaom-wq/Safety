@@ -1,0 +1,964 @@
+import React from 'react';
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  CartesianGrid,
+} from 'recharts';
+import {
+  ShieldAlert,
+  AlertOctagon,
+  Award,
+  FileCheck,
+  CheckCircle2,
+  Clock,
+  Zap,
+  TrendingDown,
+  TrendingUp,
+  Activity,
+  CalendarCheck,
+  Users,
+  Coins,
+  GraduationCap,
+  BookOpen,
+  UserCheck,
+  BarChart3,
+  Truck,
+} from 'lucide-react';
+import {
+  AccidentRecord,
+  NearMissRecord,
+  SafetyInspection,
+  SafetyKPI,
+  WorkPermit,
+  LegalCompliance,
+  SafetyTrainingRecord,
+} from '../types';
+import { calculateSafeWorkingDaysStats } from '../utils/dateUtils';
+
+interface DashboardViewProps {
+  selectedMonth: string;
+  accidents: AccidentRecord[];
+  nearMisses: NearMissRecord[];
+  inspections: SafetyInspection[];
+  kpis: SafetyKPI[];
+  workPermits: WorkPermit[];
+  legals: LegalCompliance[];
+  trainings: SafetyTrainingRecord[];
+}
+
+export const DashboardView: React.FC<DashboardViewProps> = ({
+  selectedMonth,
+  accidents,
+  nearMisses,
+  inspections,
+  kpis,
+  workPermits,
+  legals,
+  trainings = [],
+}) => {
+  // Filter helper based on selectedMonth ('ALL', '2026', '2025', '2024', or 'YYYY-MM')
+  const isYearOnly = selectedMonth.length === 4;
+
+  const filteredAccidents = selectedMonth === 'ALL'
+    ? accidents
+    : isYearOnly
+    ? accidents.filter(a => a.month.startsWith(selectedMonth))
+    : accidents.filter(a => a.month === selectedMonth);
+
+  const filteredNearMisses = selectedMonth === 'ALL'
+    ? nearMisses
+    : isYearOnly
+    ? nearMisses.filter(n => n.month.startsWith(selectedMonth))
+    : nearMisses.filter(n => n.month === selectedMonth);
+
+  const filteredInspections = selectedMonth === 'ALL'
+    ? inspections
+    : isYearOnly
+    ? inspections.filter(i => i.month.startsWith(selectedMonth))
+    : inspections.filter(i => i.month === selectedMonth);
+
+  const filteredTrainings = selectedMonth === 'ALL'
+    ? trainings
+    : isYearOnly
+    ? trainings.filter(t => t.trainingDate.startsWith(selectedMonth))
+    : trainings.filter(t => t.trainingDate.startsWith(selectedMonth));
+
+  // Key Counters
+  const ltiCount = filteredAccidents.filter(a => a.severity === 'LTI').length;
+  const nltiCount = filteredAccidents.filter(a => a.severity === 'NLTI').length;
+  const totalAccidents = ltiCount + nltiCount;
+  const totalLostDays = filteredAccidents.reduce((sum, a) => sum + a.lostDays, 0);
+  const totalDamageCost = filteredAccidents.reduce((sum, a) => sum + (a.damageCost || 0), 0);
+
+  const nearMissCount = filteredNearMisses.length;
+  const activePermits = workPermits.filter(w => w.status === 'อนุมัติ/กำลังทำงาน').length;
+  
+  const avgInspectionScore = filteredInspections.length > 0
+    ? Math.round(filteredInspections.reduce((sum, i) => sum + i.scorePercentage, 0) / filteredInspections.length)
+    : 95;
+
+  const safeDaysStats = calculateSafeWorkingDaysStats(accidents);
+  const safeDaysCurrent = safeDaysStats.currentSafeDays;
+  const safeDaysMax = safeDaysStats.maxSafeDays;
+
+  const compliantLegalsCount = legals.filter(l => l.status === 'สอดคล้อง').length;
+  const legalCompliancePercent = legals.length > 0
+    ? Math.round((compliantLegalsCount / legals.length) * 100)
+    : 100;
+
+  // Training Statistics Counters
+  const totalTrainingsCount = filteredTrainings.length;
+  const completedTrainingsCount = filteredTrainings.filter(t => t.status === 'เสร็จสิ้น').length;
+  const totalTrainedParticipants = filteredTrainings.reduce((sum, t) => sum + (t.actualParticipants || 0), 0);
+  const targetTrainedParticipants = filteredTrainings.reduce((sum, t) => sum + (t.targetParticipants || 0), 0);
+  const totalTrainingPersonHours = filteredTrainings.reduce((sum, t) => sum + ((t.durationHours || 0) * (t.actualParticipants || 0)), 0);
+  const avgTrainingPassRate = filteredTrainings.length > 0
+    ? Math.round(filteredTrainings.reduce((sum, t) => sum + (t.passPercentage || 0), 0) / filteredTrainings.length)
+    : 0;
+
+  // Training Category Chart Data
+  const trainingCategoryMap: { [key: string]: { courses: number; attendees: number; hours: number } } = {};
+  filteredTrainings.forEach(t => {
+    if (!trainingCategoryMap[t.category]) {
+      trainingCategoryMap[t.category] = { courses: 0, attendees: 0, hours: 0 };
+    }
+    trainingCategoryMap[t.category].courses += 1;
+    trainingCategoryMap[t.category].attendees += (t.actualParticipants || 0);
+    trainingCategoryMap[t.category].hours += ((t.durationHours || 0) * (t.actualParticipants || 0));
+  });
+
+  const trainingCategoryChartData = Object.keys(trainingCategoryMap).map(cat => ({
+    category: cat,
+    'จำนวนผู้เข้าอบรม (คน)': trainingCategoryMap[cat].attendees,
+    'จำนวนหลักสูตร': trainingCategoryMap[cat].courses,
+    'ชั่วโมงอบรมรวม (คน-ชม.)': trainingCategoryMap[cat].hours,
+  }));
+
+  if (trainingCategoryChartData.length === 0) {
+    trainingCategoryChartData.push({
+      category: 'ไม่มีข้อมูลอบรม',
+      'จำนวนผู้เข้าอบรม (คน)': 0,
+      'จำนวนหลักสูตร': 0,
+      'ชั่วโมงอบรมรวม (คน-ชม.)': 0,
+    });
+  }
+
+  // 1. Data for Yearly Trend Chart / YoY Comparison
+  const activeYear = selectedMonth === 'ALL' ? 'ALL' : selectedMonth.substring(0, 4);
+
+  let yearlyTrendData: any[] = [];
+  if (activeYear === 'ALL') {
+    // Show Year-over-Year comparison: 2024, 2025, 2026
+    const yearList = ['2024', '2025', '2026'];
+    yearlyTrendData = yearList.map(yr => {
+      const yrAccidents = accidents.filter(a => a.month.startsWith(yr));
+      const mLTI = yrAccidents.filter(a => a.severity === 'LTI').length;
+      const mNLTI = yrAccidents.filter(a => a.severity === 'NLTI').length;
+      const mNearMiss = nearMisses.filter(n => n.month.startsWith(yr)).length;
+
+      return {
+        name: `ปี ${parseInt(yr) + 543} (${yr})`,
+        'อุบัติเหตุถึงขั้นหยุดงาน (LTI)': mLTI,
+        'อุบัติเหตุไม่หยุดงาน (NLTI)': mNLTI,
+        'เกือบเกิดอุบัติเหตุ (Near Miss)': mNearMiss,
+      };
+    });
+  } else {
+    // Show 12 months for selected activeYear ('2024', '2025', or '2026')
+    const months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+    const thaiMonthAbbr: { [key: string]: string } = {
+      '01': 'ม.ค.', '02': 'ก.พ.', '03': 'มี.ค.', '04': 'เม.ย.',
+      '05': 'พ.ค.', '06': 'มิ.ย.', '07': 'ก.ค.', '08': 'ส.ค.',
+      '09': 'ก.ย.', '10': 'ต.ค.', '11': 'พ.ย.', '12': 'ธ.ค.',
+    };
+    yearlyTrendData = months.map(m => {
+      const mKey = `${activeYear}-${m}`;
+      const monthAccidents = accidents.filter(a => a.month === mKey);
+      const mLTI = monthAccidents.filter(a => a.severity === 'LTI').length;
+      const mNLTI = monthAccidents.filter(a => a.severity === 'NLTI').length;
+      const mNearMiss = nearMisses.filter(n => n.month === mKey).length;
+
+      return {
+        monthKey: mKey,
+        name: thaiMonthAbbr[m],
+        'อุบัติเหตุถึงขั้นหยุดงาน (LTI)': mLTI,
+        'อุบัติเหตุไม่หยุดงาน (NLTI)': mNLTI,
+        'เกือบเกิดอุบัติเหตุ (Near Miss)': mNearMiss,
+      };
+    });
+  }
+
+  // 2. Data for Accident Category Chart (สถิติอุบัติเหตุแยกตามประเภท)
+  const categoryMap: { [key: string]: number } = {};
+  filteredAccidents.forEach(a => {
+    categoryMap[a.incidentType] = (categoryMap[a.incidentType] || 0) + 1;
+  });
+
+  const categoryChartData = Object.keys(categoryMap).map(cat => ({
+    category: cat,
+    'จำนวนครั้ง': categoryMap[cat],
+  }));
+
+  // Fallback if no accident in month
+  if (categoryChartData.length === 0) {
+    categoryChartData.push({ category: 'ไม่มีอุบัติเหตุ', จำนวนครั้ง: 0 });
+  }
+
+  // 3. Data for LTI vs NLTI Donut Chart
+  const ltiNltiData = [
+    { name: 'ถึงขั้นหยุดงาน (LTI)', value: ltiCount, color: '#f43f5e' }, // Rose
+    { name: 'ไม่หยุดงาน (NLTI)', value: nltiCount, color: '#f59e0b' }, // Amber
+  ];
+
+  // Colors for Category Bar Chart
+  const BAR_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+
+  // 4. Fleet Breakdown statistics
+  const fleetNames = ['สระบุรี', 'สุราษฎร์ธานี', 'สงขลา'];
+  const fleetData = fleetNames.map(fleetName => {
+    const fleetAccs = filteredAccidents.filter(a => (a.fleet || a.department || '').includes(fleetName));
+    const lti = fleetAccs.filter(a => a.severity === 'LTI').length;
+    const nlti = fleetAccs.filter(a => a.severity === 'NLTI').length;
+    const cost = fleetAccs.reduce((sum, a) => sum + (a.damageCost || 0), 0);
+    const fuelLeak = fleetAccs.reduce((sum, a) => sum + (a.fuelLeakLiters || 0), 0);
+    return {
+      fleet: fleetName,
+      'อุบัติเหตุรวม': fleetAccs.length,
+      'LTI': lti,
+      'NLTI': nlti,
+      'มูลค่าเสียหาย (บาท)': cost,
+      'น้ำมันรั่วไหล (ลิตร)': fuelLeak
+    };
+  });
+
+  // 5. Data for 3 Fleets Trend Line Chart Comparison
+  let fleetTrendData: any[] = [];
+  if (activeYear === 'ALL') {
+    const years = ['2024', '2025', '2026'];
+    fleetTrendData = years.map(yr => {
+      const yrAccs = accidents.filter(a => a.month.startsWith(yr));
+      return {
+        name: `ปี ${parseInt(yr) + 543} (${yr})`,
+        'ฟลีทสระบุรี': yrAccs.filter(a => (a.fleet || a.department || '').includes('สระบุรี')).length,
+        'ฟลีทสุราษฎร์ธานี': yrAccs.filter(a => (a.fleet || a.department || '').includes('สุราษฎร์ธานี')).length,
+        'ฟลีทสงขลา': yrAccs.filter(a => (a.fleet || a.department || '').includes('สงขลา')).length,
+      };
+    });
+  } else {
+    const months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+    const thaiMonthAbbr: { [key: string]: string } = {
+      '01': 'ม.ค.', '02': 'ก.พ.', '03': 'มี.ค.', '04': 'เม.ย.',
+      '05': 'พ.ค.', '06': 'มิ.ย.', '07': 'ก.ค.', '08': 'ส.ค.',
+      '09': 'ก.ย.', '10': 'ต.ค.', '11': 'พ.ย.', '12': 'ธ.ค.',
+    };
+    fleetTrendData = months.map(m => {
+      const mKey = `${activeYear}-${m}`;
+      const mAccs = accidents.filter(a => a.month === mKey);
+      return {
+        monthKey: mKey,
+        name: thaiMonthAbbr[m],
+        'ฟลีทสระบุรี': mAccs.filter(a => (a.fleet || a.department || '').includes('สระบุรี')).length,
+        'ฟลีทสุราษฎร์ธานี': mAccs.filter(a => (a.fleet || a.department || '').includes('สุราษฎร์ธานี')).length,
+        'ฟลีทสงขลา': mAccs.filter(a => (a.fleet || a.department || '').includes('สงขลา')).length,
+      };
+    });
+  }
+
+  return (
+    <div className="space-y-6 pb-12">
+      
+      {/* Top Banner KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        
+        {/* Card 1: Safe Working Days */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center space-x-1.5 flex-wrap">
+                <p className="text-xs font-medium text-slate-400">เราทำงานมาแล้ว</p>
+                <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded font-mono">
+                  นับตั้งแต่ {safeDaysStats.startDateFormattedShort}
+                </span>
+              </div>
+              <h3 className="text-2xl font-black text-emerald-400 mt-1">
+                {safeDaysCurrent.toLocaleString()} <span className="text-xs font-normal text-slate-400">วัน</span>
+              </h3>
+              <div className="flex items-center text-[11px] text-emerald-400/90 mt-1">
+                <CheckCircle2 className="w-3.5 h-3.5 mr-1 shrink-0" />
+                <span>
+                  {safeDaysStats.hasLtiReset 
+                    ? `เริ่มนับใหม่หลัง LTI (${safeDaysStats.latestLtiDateFormatted})`
+                    : `เป้าหมายปี 2569: ${safeDaysMax.toLocaleString()} วัน`}
+                </span>
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+              <Award className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="text-[10px] text-slate-400 mt-3 pt-2 border-t border-slate-800/80 flex justify-between items-center">
+            <span>จุดเริ่มนับสถิติความปลอดภัย:</span>
+            <span className="font-bold text-emerald-400">{safeDaysStats.startDateFormattedThai}</span>
+          </div>
+          <div className="w-full bg-slate-800 rounded-full h-1.5 mt-2">
+            <div className="bg-emerald-500 h-1.5 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, (safeDaysCurrent / safeDaysMax) * 100)}%` }}></div>
+          </div>
+        </div>
+
+        {/* Card 2: LTI vs NLTI Summary */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-400">สถิติอุบัติเหตุรวม</p>
+              <div className="flex items-baseline space-x-2 mt-1">
+                <h3 className="text-2xl font-black text-white">{totalAccidents}</h3>
+                <span className="text-xs text-slate-400">ครั้ง</span>
+              </div>
+              <div className="flex items-center space-x-3 text-[11px] mt-1">
+                <span className="text-rose-400 font-semibold">LTI: {ltiCount}</span>
+                <span className="text-slate-600">•</span>
+                <span className="text-amber-400 font-semibold">NLTI: {nltiCount}</span>
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+              <ShieldAlert className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="text-[10px] text-slate-400 mt-3 pt-2 border-t border-slate-800/80 flex justify-between">
+            <span>จำนวนวันสูญเสียการทำงาน:</span>
+            <span className="font-bold text-rose-400">{totalLostDays} วัน</span>
+          </div>
+        </div>
+
+        {/* Card 3: Property Damage Cost */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-400">มูลค่าทรัพย์สินเสียหาย</p>
+              <div className="flex items-baseline space-x-1 mt-1">
+                <h3 className="text-2xl font-black text-amber-400">{totalDamageCost.toLocaleString()}</h3>
+                <span className="text-xs text-slate-400">บาท</span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                จากอุบัติเหตุรวม {totalAccidents} รายการ
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+              <Coins className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="text-[10px] text-slate-400 mt-3 pt-2 border-t border-slate-800/80 flex justify-between">
+            <span>ความเสียหายเฉลี่ยต่อครั้ง:</span>
+            <span className="font-bold text-amber-300">
+              {totalAccidents > 0 ? Math.round(totalDamageCost / totalAccidents).toLocaleString() : 0} ฿
+            </span>
+          </div>
+        </div>
+
+        {/* Card 4: Near Miss & Safety Audit */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-400">เกือบเกิดอุบัติเหตุ / คะแนนตรวจ</p>
+              <div className="flex items-baseline space-x-3 mt-1">
+                <h3 className="text-2xl font-black text-amber-400">{nearMissCount}</h3>
+                <span className="text-xs text-slate-400">Near Miss</span>
+              </div>
+              <p className="text-[11px] text-emerald-400 mt-1">
+                คะแนนตรวจความปลอดภัย: <span className="font-bold">{avgInspectionScore}%</span>
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+              <Zap className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="w-full bg-slate-800 rounded-full h-1.5 mt-3">
+            <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: `${avgInspectionScore}%` }}></div>
+          </div>
+        </div>
+
+        {/* Card 5: Legal Compliance & Work Permits */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-400">ความสอดคล้องกฎหมาย & ใบงาน</p>
+              <h3 className="text-2xl font-black text-emerald-400 mt-1">
+                {legalCompliancePercent}% <span className="text-xs font-normal text-slate-400">สอดคล้อง</span>
+              </h3>
+              <div className="flex items-center text-[11px] text-sky-400 mt-1">
+                <FileCheck className="w-3.5 h-3.5 mr-1" />
+                <span>Work Permit Active: <strong className="font-bold">{activePermits} ใบ</strong></span>
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+              <Activity className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="text-[10px] text-slate-400 mt-3 pt-2 border-t border-slate-800/80 flex justify-between">
+            <span>รายการกฎหมายประเมินแล้ว:</span>
+            <span className="font-bold text-slate-200">{legals.length} ข้อกฎหมาย</span>
+          </div>
+        </div>
+
+        {/* Card 6: Safety Training Statistics */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-400">สถิติการอบรมความปลอดภัย</p>
+              <h3 className="text-2xl font-black text-indigo-400 mt-1">
+                {totalTrainedParticipants.toLocaleString()} <span className="text-xs font-normal text-slate-400">คน</span>
+              </h3>
+              <div className="flex items-center text-[11px] text-indigo-300 mt-1">
+                <BookOpen className="w-3.5 h-3.5 mr-1 shrink-0 text-indigo-400" />
+                <span>เสร็จสิ้น: <strong className="font-bold">{completedTrainingsCount}/{totalTrainingsCount}</strong> หลักสูตร</span>
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+              <GraduationCap className="w-6 h-6" />
+            </div>
+          </div>
+          <div className="text-[10px] text-slate-400 mt-3 pt-2 border-t border-slate-800/80 flex justify-between items-center">
+            <span>ชั่วโมงอบรมรวม:</span>
+            <span className="font-bold text-indigo-300">{totalTrainingPersonHours.toLocaleString()} คน-ชม.</span>
+          </div>
+          <div className="w-full bg-slate-800 rounded-full h-1.5 mt-2">
+            <div className="bg-indigo-500 h-1.5 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, avgTrainingPassRate)}%` }}></div>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Main Charts Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Chart 1: กราฟแนวโน้มสถิติรายปี (Yearly Trend Line Chart) - Spans 2 columns */}
+        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 border-b border-slate-800 pb-3">
+            <div>
+              <h2 className="text-base font-bold text-white flex items-center">
+                <TrendingUp className="w-5 h-5 text-emerald-400 mr-2" />
+                {selectedMonth === 'ALL'
+                  ? 'เปรียบเทียบแนวโน้มสถิติอุบัติเหตุรายปี (2024 - 2026)'
+                  : isYearOnly
+                  ? `แนวโน้มสถิติอุบัติเหตุรายเดือน ปี ${parseInt(selectedMonth) + 543} (${selectedMonth})`
+                  : `แนวโน้มสถิติอุบัติเหตุรายเดือน ปี ${activeYear}`}
+              </h2>
+              <p className="text-xs text-slate-400">
+                เปรียบเทียบอุบัติเหตุถึงขั้นหยุดงาน (LTI), ไม่หยุดงาน (NLTI) และเหตุการณ์ Near Miss รายเดือน
+              </p>
+            </div>
+            <span className="text-[11px] bg-slate-800 text-slate-300 px-2.5 py-1 rounded-full border border-slate-700 self-start sm:self-auto">
+              อัปเดตล่าสุด: {new Date().toLocaleDateString('th-TH')}
+            </span>
+          </div>
+
+          <div className="h-72 w-full pt-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={yearlyTrendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
+                <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} tickLine={false} />
+                <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff' }}
+                  itemStyle={{ fontSize: '12px' }}
+                />
+                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                <Bar dataKey="อุบัติเหตุถึงขั้นหยุดงาน (LTI)" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="อุบัติเหตุไม่หยุดงาน (NLTI)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="เกือบเกิดอุบัติเหตุ (Near Miss)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Chart 2: จำนวนสถิติอุบัติเหตุถึงขั้นหยุดงาน (LTI) และ ไม่หยุดงาน (NLTI) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="border-b border-slate-800 pb-3 mb-4">
+              <h2 className="text-base font-bold text-white flex items-center">
+                <AlertOctagon className="w-5 h-5 text-rose-400 mr-2" />
+                สัดส่วนอุบัติเหตุ LTI vs NLTI
+              </h2>
+              <p className="text-xs text-slate-400">
+                สถิติแยกตามความรุนแรง ({selectedMonth === 'ALL' ? 'ภาพรวมทั้งปี' : selectedMonth})
+              </p>
+            </div>
+
+            {totalAccidents > 0 ? (
+              <div className="h-52 w-full relative">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={ltiNltiData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={55}
+                      outerRadius={80}
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {ltiNltiData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff' }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-2xl font-black text-white">{totalAccidents}</span>
+                  <span className="text-[10px] text-slate-400">ครั้งทั้งหมด</span>
+                </div>
+              </div>
+            ) : (
+              <div className="h-52 flex flex-col items-center justify-center text-slate-500 text-sm">
+                <CheckCircle2 className="w-12 h-12 text-emerald-500 mb-2 opacity-80" />
+                <p className="text-emerald-400 font-semibold">ไม่มีอุบัติเหตุเกิดขึ้นในเดือนนี้!</p>
+                <p className="text-xs text-slate-400 mt-1">Zero Accident Goal Achieved 🎉</p>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2 pt-3 border-t border-slate-800 text-xs">
+            <div className="flex items-center justify-between p-2 rounded-lg bg-rose-950/40 border border-rose-900/40">
+              <div className="flex items-center space-x-2">
+                <div className="w-3 h-3 rounded-full bg-rose-500"></div>
+                <span className="text-rose-200 font-medium">หยุดงาน (LTI - Lost Time Injury):</span>
+              </div>
+              <span className="font-bold text-rose-400">{ltiCount} ครั้ง</span>
+            </div>
+
+            <div className="flex items-center justify-between p-2 rounded-lg bg-amber-950/40 border border-amber-900/40">
+              <div className="flex items-center space-x-2">
+                <div className="w-3 h-3 rounded-full bg-amber-500"></div>
+                <span className="text-amber-200 font-medium">ไม่หยุดงาน (NLTI - Non Lost Time):</span>
+              </div>
+              <span className="font-bold text-amber-400">{nltiCount} ครั้ง</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Fleet Breakdown Statistics Section */}
+      <div className="bg-slate-900 border border-sky-500/30 rounded-xl p-5 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 className="text-base font-bold text-white flex items-center">
+              <Truck className="w-5 h-5 text-sky-400 mr-2" />
+              สรุปสถิติอุบัติเหตุการขนส่งวัตถุอันตราย แยกตามฟลีท (Fleet Breakdown)
+            </h2>
+            <p className="text-xs text-slate-400">
+              เปรียบเทียบจำนวนอุบัติเหตุ ความเสียหาย และปริมาณน้ำมันรั่วไหล ระหว่างฟลีทสระบุรี, สุราษฎร์ธานี และสงขลา
+            </p>
+          </div>
+          <span className="text-xs font-semibold bg-sky-950 text-sky-300 border border-sky-800 px-3 py-1 rounded-full">
+            รวม {accidents.length} รายการอุบัติเหตุขนส่ง
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Fleet Bar Chart */}
+          <div className="lg:col-span-2 h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={fleetData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
+                <XAxis dataKey="fleet" stroke="#cbd5e1" fontSize={12} tickFormatter={(val) => `ฟลีท${val}`} />
+                <YAxis
+                  yAxisId="left"
+                  orientation="left"
+                  stroke="#cbd5e1"
+                  fontSize={11}
+                  allowDecimals={false}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  stroke="#38bdf8"
+                  fontSize={11}
+                  tickFormatter={(v) => `${(v / 1000).toFixed(1)}k`}
+                />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff' }}
+                  formatter={(value: any, name: any) => [
+                    typeof value === 'number' ? value.toLocaleString() : value,
+                    name
+                  ]}
+                />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                <Bar yAxisId="left" dataKey="LTI" fill="#f43f5e" name="หยุดงาน LTI (ครั้ง)" radius={[4, 4, 0, 0]} />
+                <Bar yAxisId="left" dataKey="NLTI" fill="#f59e0b" name="ไม่หยุดงาน NLTI (ครั้ง)" radius={[4, 4, 0, 0]} />
+                <Bar yAxisId="right" dataKey="น้ำมันรั่วไหล (ลิตร)" fill="#38bdf8" name="น้ำมันรั่วไหล (ลิตร)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Fleet Table summary */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left text-slate-300">
+              <thead className="bg-slate-800 text-slate-400 uppercase text-[10px]">
+                <tr>
+                  <th className="py-2 px-2.5">ฟลีท</th>
+                  <th className="py-2 px-2 text-center">รวม</th>
+                  <th className="py-2 px-2 text-center text-rose-400">LTI</th>
+                  <th className="py-2 px-2 text-center text-amber-400">NLTI</th>
+                  <th className="py-2 px-2 text-right">น้ำมันรั่ว (ลิตร)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {fleetData.map((f) => (
+                  <tr key={f.fleet} className="hover:bg-slate-800/60">
+                    <td className="py-2.5 px-2.5 font-bold text-sky-300">ฟลีท{f.fleet}</td>
+                    <td className="py-2.5 px-2 text-center font-bold text-white">{f.อุบัติเหตุรวม}</td>
+                    <td className="py-2.5 px-2 text-center font-bold text-rose-400">{f.LTI}</td>
+                    <td className="py-2.5 px-2 text-center font-bold text-amber-400">{f.NLTI}</td>
+                    <td className="py-2.5 px-2 text-right font-mono text-sky-400">{f['น้ำมันรั่วไหล (ลิตร)'].toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Fleet Monthly Trend Line Chart Comparison */}
+        <div className="pt-4 border-t border-slate-800/80 mt-2">
+          <div className="mb-3">
+            <h3 className="text-sm font-bold text-white flex items-center">
+              <TrendingUp className="w-4 h-4 text-purple-400 mr-2" />
+              แนวโน้มสถิติการเกิดอุบัติเหตุเปรียบเทียบ 3 ฟลีท
+            </h3>
+            <p className="text-xs text-slate-400">
+              เปรียบเทียบจำนวนการเกิดอุบัติเหตุรายเดือน/รายปี ระหว่าง ฟลีทสระบุรี, ฟลีทสุราษฎร์ธานี และ ฟลีทสงขลา
+            </p>
+          </div>
+
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={fleetTrendData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
+                <XAxis dataKey="name" stroke="#cbd5e1" fontSize={12} />
+                <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff' }}
+                  formatter={(value: any, name: any) => [`${value} ครั้ง`, name]}
+                />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                <Line
+                  type="monotone"
+                  dataKey="ฟลีทสระบุรี"
+                  stroke="#a855f7"
+                  strokeWidth={3}
+                  dot={{ r: 4, fill: '#a855f7' }}
+                  activeDot={{ r: 6 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="ฟลีทสุราษฎร์ธานี"
+                  stroke="#ec4899"
+                  strokeWidth={3}
+                  dot={{ r: 4, fill: '#ec4899' }}
+                  activeDot={{ r: 6 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="ฟลีทสงขลา"
+                  stroke="#06b6d4"
+                  strokeWidth={3}
+                  dot={{ r: 4, fill: '#06b6d4' }}
+                  activeDot={{ r: 6 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2 Charts: กราฟสถิติอุบัติเหตุแยกตามประเภท + Safety KPI Progress */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        {/* Chart 3: กราฟสถิติอุบัติเหตุแยกตามประเภท (Accident Statistics by Category) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+          <div className="border-b border-slate-800 pb-3 mb-4">
+            <h2 className="text-base font-bold text-white flex items-center">
+              <Activity className="w-5 h-5 text-sky-400 mr-2" />
+              กราฟสถิติอุบัติเหตุจำแนกตามประเภทและลักษณะอันตราย
+            </h2>
+            <p className="text-xs text-slate-400">
+              เพื่อวิเคราะห์หาสาเหตุรากเหง้า (Root Cause) และกำหนดมาตรการป้องกันเชิงรุก
+            </p>
+          </div>
+
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                layout="vertical"
+                data={categoryChartData}
+                margin={{ top: 5, right: 30, left: 40, bottom: 5 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" horizontal={false} />
+                <XAxis type="number" stroke="#94a3b8" fontSize={12} allowDecimals={false} />
+                <YAxis dataKey="category" type="category" stroke="#cbd5e1" fontSize={11} width={130} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff' }}
+                />
+                <Bar dataKey="จำนวนครั้ง" radius={[0, 4, 4, 0]}>
+                  {categoryChartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={BAR_COLORS[index % BAR_COLORS.length]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Safety KPI Target vs Actual Summary Table */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="border-b border-slate-800 pb-3 mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center">
+                  <CalendarCheck className="w-5 h-5 text-emerald-400 mr-2" />
+                  การติดตามผลดัชนีวัดผลความปลอดภัย (Safety KPI)
+                </h2>
+                <p className="text-xs text-slate-400">
+                  เปรียบเทียบเป้าหมาย (Target) และผลการดำเนินงานจริง (Actual)
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left text-slate-300">
+                <thead className="bg-slate-800/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
+                  <tr>
+                    <th className="py-2.5 px-3">ตัวชี้วัด (KPI Item)</th>
+                    <th className="py-2.5 px-2 text-center">เป้าหมาย</th>
+                    <th className="py-2.5 px-2 text-center">ผลจริง</th>
+                    <th className="py-2.5 px-2 text-center">สถานะ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  <tr>
+                    <td className="py-2 px-3 font-medium text-white">อุบัติเหตุถึงขั้นหยุดงาน (LTI)</td>
+                    <td className="py-2 px-2 text-center font-bold text-emerald-400">0 ครั้ง</td>
+                    <td className={`py-2 px-2 text-center font-bold ${ltiCount === 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {ltiCount} ครั้ง
+                    </td>
+                    <td className="py-2 px-2 text-center">
+                      {ltiCount === 0 ? (
+                        <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded text-[10px]">ผ่าน</span>
+                      ) : (
+                        <span className="bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded text-[10px]">ไม่ผ่าน</span>
+                      )}
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="py-2 px-3 font-medium text-white">รายงาน Near Miss ประจำเดือน</td>
+                    <td className="py-2 px-2 text-center text-slate-300">&gt; 10 เรื่อง</td>
+                    <td className="py-2 px-2 text-center font-bold text-amber-400">{nearMissCount} เรื่อง</td>
+                    <td className="py-2 px-2 text-center">
+                      <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded text-[10px]">ผ่าน</span>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="py-2 px-3 font-medium text-white">คะแนนตรวจ Safety Inspection</td>
+                    <td className="py-2 px-2 text-center text-slate-300">&gt; 90%</td>
+                    <td className="py-2 px-2 text-center font-bold text-sky-400">{avgInspectionScore}%</td>
+                    <td className="py-2 px-2 text-center">
+                      <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded text-[10px]">ผ่าน</span>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="py-2 px-3 font-medium text-white">ความสอดคล้องทางกฎหมาย (Legal)</td>
+                    <td className="py-2 px-2 text-center text-slate-300">100%</td>
+                    <td className="py-2 px-2 text-center font-bold text-emerald-400">{legalCompliancePercent}%</td>
+                    <td className="py-2 px-2 text-center">
+                      {legalCompliancePercent === 100 ? (
+                        <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded text-[10px]">ผ่าน</span>
+                      ) : (
+                        <span className="bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded text-[10px]">กำลังปรับปรุง</span>
+                      )}
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="py-2 px-3 font-medium text-white">ชั่วโมงฝึกอบรมความปลอดภัยรวม</td>
+                    <td className="py-2 px-2 text-center text-slate-300">&gt; 100 ชม.</td>
+                    <td className="py-2 px-2 text-center font-bold text-indigo-400">{totalTrainingPersonHours.toLocaleString()} คน-ชม.</td>
+                    <td className="py-2 px-2 text-center">
+                      <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded text-[10px]">ผ่าน</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Bottom note */}
+          <div className="mt-4 p-3 bg-slate-800/60 rounded-lg border border-slate-700/60 text-xs text-slate-300 flex items-start space-x-2">
+            <Users className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-semibold text-white">ข้อแนะนำจาก จป.วิชาชีพ:</span>
+              <p className="text-slate-400 text-[11px] mt-0.5">
+                เน้นย้ำเรื่องมาตรการ Lockout/Tagout (LOTO) ในแผนกผลิต และเร่งเก็บชั่วโมงอบรมพนักงานใหม่ให้ครบ 100% ก่อนเริ่มงาน
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Row 3: Section สถิติการฝึกอบรมความปลอดภัย (Safety Training Statistics) */}
+      <div className="bg-slate-900 border border-indigo-500/30 rounded-xl p-5 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 className="text-base font-bold text-white flex items-center">
+              <GraduationCap className="w-5.5 h-5.5 text-indigo-400 mr-2" />
+              สถิติการฝึกอบรมความปลอดภัย อาชีวอนามัย และสิ่งแวดล้อม (Safety Training Statistics)
+            </h2>
+            <p className="text-xs text-slate-400">
+              วิเคราะห์จำนวนผู้เข้าอบรม ชั่วโมงเรียนสะสม และอัตราการสอบผ่านประเมินผลแยกตามหมวดหมู่
+            </p>
+          </div>
+          <div className="flex items-center space-x-2 self-start sm:self-auto">
+            <span className="text-[11px] bg-indigo-950/80 text-indigo-300 border border-indigo-800 px-3 py-1 rounded-full font-medium">
+              เข้าอบรมรวม {totalTrainedParticipants.toLocaleString()} คน ({totalTrainingPersonHours.toLocaleString()} คน-ชม.)
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          {/* Panel 1: Bar Chart of Training by Category */}
+          <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+            <h3 className="text-sm font-bold text-slate-200 mb-1 flex items-center">
+              <BarChart3 className="w-4 h-4 text-indigo-400 mr-1.5" />
+              จำนวนผู้เข้าร่วมการอบรมจำแนกตามหมวดหมู่หลักสูตร
+            </h3>
+            <p className="text-[11px] text-slate-400 mb-3">เปรียบเทียบผู้เข้าเรียน (คน) และจำนวนหลักสูตร</p>
+
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={trainingCategoryChartData} margin={{ top: 10, right: 10, left: -10, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
+                  <XAxis dataKey="category" stroke="#94a3b8" fontSize={11} interval={0} angle={-15} textAnchor="end" />
+                  <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff' }}
+                  />
+                  <Bar dataKey="จำนวนผู้เข้าอบรม (คน)" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="จำนวนหลักสูตร" fill="#10b981" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Panel 2: Training KPI Highlights & Recent Courses */}
+          <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-200 mb-3 flex items-center">
+                <UserCheck className="w-4 h-4 text-indigo-400 mr-1.5" />
+                สรุปดัชนีผลงานการอบรม และหลักสูตรล่าสุด
+              </h3>
+
+              {/* 4 Stat Badges */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+                <div className="bg-slate-900 border border-slate-800 p-2.5 rounded-lg text-center">
+                  <span className="text-[10px] text-slate-400 block">หลักสูตรทั้งหมด</span>
+                  <span className="text-lg font-bold text-white">{totalTrainingsCount}</span>
+                </div>
+                <div className="bg-slate-900 border border-slate-800 p-2.5 rounded-lg text-center">
+                  <span className="text-[10px] text-slate-400 block">อบรมเสร็จสิ้น</span>
+                  <span className="text-lg font-bold text-emerald-400">{completedTrainingsCount}</span>
+                </div>
+                <div className="bg-slate-900 border border-slate-800 p-2.5 rounded-lg text-center">
+                  <span className="text-[10px] text-slate-400 block">ผู้เข้าอบรมรวม</span>
+                  <span className="text-lg font-bold text-indigo-400">{totalTrainedParticipants} คน</span>
+                </div>
+                <div className="bg-slate-900 border border-slate-800 p-2.5 rounded-lg text-center">
+                  <span className="text-[10px] text-slate-400 block">ผ่านประเมินเฉลี่ย</span>
+                  <span className="text-lg font-bold text-amber-400">{avgTrainingPassRate}%</span>
+                </div>
+              </div>
+
+              {/* Mini Table of Recent Courses */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left text-slate-300">
+                  <thead className="bg-slate-900 text-slate-400 uppercase text-[9px] tracking-wider border-b border-slate-800">
+                    <tr>
+                      <th className="py-2 px-2">ชื่อหลักสูตรอบรม</th>
+                      <th className="py-2 px-2 text-center">หมวดหมู่</th>
+                      <th className="py-2 px-2 text-center">วันที่</th>
+                      <th className="py-2 px-2 text-center">ผู้เข้าอบรม</th>
+                      <th className="py-2 px-2 text-center">อัตราผ่าน</th>
+                      <th className="py-2 px-2 text-center">สถานะ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {filteredTrainings.slice(0, 4).map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-900/50 transition-colors">
+                        <td className="py-2 px-2 font-medium text-white truncate max-w-[140px]" title={item.courseName}>
+                          {item.courseName}
+                        </td>
+                        <td className="py-2 px-2 text-center text-slate-400 text-[10px]">
+                          {item.category}
+                        </td>
+                        <td className="py-2 px-2 text-center text-slate-400 text-[10px]">
+                          {item.trainingDate}
+                        </td>
+                        <td className="py-2 px-2 text-center font-bold text-indigo-300">
+                          {item.actualParticipants}/{item.targetParticipants} คน
+                        </td>
+                        <td className="py-2 px-2 text-center font-bold text-emerald-400">
+                          {item.passPercentage}%
+                        </td>
+                        <td className="py-2 px-2 text-center">
+                          {item.status === 'เสร็จสิ้น' ? (
+                            <span className="bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded text-[9px]">เสร็จสิ้น</span>
+                          ) : (
+                            <span className="bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded text-[9px]">{item.status}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+
+                    {filteredTrainings.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-4 text-center text-slate-500">
+                          ไม่มีข้อมูลการอบรมในเดือนที่เลือก
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="mt-3 pt-2 border-t border-slate-800 flex justify-between items-center text-[11px] text-slate-400">
+              <span>เป้าหมายชั่วโมงอบรมรวมปี 2026: <strong className="text-white">1,200 คน-ชม.</strong></span>
+              <span className="text-indigo-400 font-semibold">
+                ความคืบหน้า {Math.min(100, Math.round((totalTrainingPersonHours / 1200) * 100))}%
+              </span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  );
+};

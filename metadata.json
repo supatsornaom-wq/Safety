@@ -1,0 +1,8 @@
+{
+  "name": "Remix: SHE Compliance \u0026 Safety Dashboard",
+  "description": "ระบบบริหารจัดการ SHE Compliance (ความปลอดภัย สุขอนามัย และสิ่งแวดล้อม) พร้อมเชื่อมต่อ Google Sheets และ Dashboard สรุปผลรายเดือน",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
