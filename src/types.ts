@@ -97,12 +97,16 @@ export interface LegalCompliance {
   id: string;
   category: LegalCategory;
   lawTitle: string;
-  requirement: string;
+  requirement: string; // สาระสำคัญของกฎหมาย
+  summary?: string; // สรุปใจความสำคัญย่อ
+  observations?: string; // ข้อสังเกต (สิ่งที่จะต้องมี/ต้องทำ)
   status: ComplianceStatus;
   gapDetails?: string;
   actionPlan: string;
   responsible: string;
   dueDate: string;
+  announceDate?: string; // วันที่ประกาศใช้ (รูปแบบ YYYY-MM-DD หรือ DD/MM/YYYY)
+  docNo?: string; // หมายเลขเอกสาร เช่น SDL-LA-01
 }
 
 export interface SafetyInspection {

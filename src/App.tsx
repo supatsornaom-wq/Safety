@@ -13,6 +13,7 @@ import { SafetyTrainingView } from './components/SafetyTrainingView';
 import { SafetyNewsView } from './components/SafetyNewsView';
 import { SafetyPlanView } from './components/SafetyPlanView';
 import { ExportDataModal } from './components/ExportDataModal';
+import { LoginView } from './components/LoginView';
 import { SHEStorage } from './utils/storage';
 import {
   AccidentRecord,
@@ -28,6 +29,10 @@ import {
 } from './types';
 
 export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    return localStorage.getItem('she_auth_logged_in') === 'true';
+  });
+
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
@@ -115,6 +120,12 @@ export default function App() {
 
   const handleAddLegal = (newLegal: LegalCompliance) => {
     const updated = [newLegal, ...legals];
+    setLegals(updated);
+    SHEStorage.setLegals(updated);
+  };
+
+  const handleBatchAddLegals = (newLegals: LegalCompliance[]) => {
+    const updated = [...newLegals, ...legals];
     setLegals(updated);
     SHEStorage.setLegals(updated);
   };
@@ -239,8 +250,17 @@ export default function App() {
     activePermits: workPermits.filter(w => w.status === 'อนุมัติ/กำลังทำงาน').length,
   };
 
+  const handleLogout = () => {
+    localStorage.removeItem('she_auth_logged_in');
+    setIsLoggedIn(false);
+  };
+
+  if (!isLoggedIn) {
+    return <LoginView onLoginSuccess={() => setIsLoggedIn(true)} />;
+  }
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500 selection:text-white flex flex-col">
+    <div className="min-h-screen bg-slate-100 text-slate-800 font-sans antialiased selection:bg-emerald-500 selection:text-white flex flex-col">
       
       {/* Header Bar */}
       <Header
@@ -250,122 +270,138 @@ export default function App() {
         totalLTI={totalLTI}
         totalNLTI={totalNLTI}
         accidents={accidents}
+        onLogout={handleLogout}
       />
 
-      {/* Navigation */}
-      <Navigation
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        badgeCounts={badgeCounts}
-      />
+      {/* Content Area with Left Sidebar Navigation & Right Main Content */}
+      <div className="flex-1 w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col lg:flex-row items-start gap-6">
+        
+        {/* Navigation Left Sidebar */}
+        <Navigation
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          badgeCounts={badgeCounts}
+        />
 
-      {/* Main View Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {activeTab === 'dashboard' && (
-          <DashboardView
-            selectedMonth={selectedMonth}
-            accidents={accidents}
-            nearMisses={nearMisses}
-            inspections={inspections}
-            kpis={kpis}
-            workPermits={workPermits}
-            legals={legals}
-            trainings={trainings}
-          />
-        )}
+        {/* Main View Area */}
+        <main className="flex-1 w-full min-w-0">
+          {activeTab === 'dashboard' && (
+            <DashboardView
+              selectedMonth={selectedMonth}
+              accidents={accidents}
+              nearMisses={nearMisses}
+              inspections={inspections}
+              kpis={kpis}
+              workPermits={workPermits}
+              legals={legals}
+              trainings={trainings}
+            />
+          )}
 
-        {activeTab === 'risk_assessment' && (
-          <RiskAssessmentView
-            risks={risks}
-            onAddRisk={handleAddRisk}
-            onUpdateRisk={handleUpdateRisk}
-            onDeleteRisk={handleDeleteRisk}
-          />
-        )}
+          {activeTab === 'risk_assessment' && (
+            <RiskAssessmentView
+              selectedMonth={selectedMonth}
+              risks={risks}
+              onAddRisk={handleAddRisk}
+              onUpdateRisk={handleUpdateRisk}
+              onDeleteRisk={handleDeleteRisk}
+            />
+          )}
 
-        {activeTab === 'legal_compliance' && (
-          <LegalComplianceView
-            legals={legals}
-            onAddLegal={handleAddLegal}
-            onUpdateLegal={handleUpdateLegal}
-            onDeleteLegal={handleDeleteLegal}
-          />
-        )}
+          {activeTab === 'legal_compliance' && (
+            <LegalComplianceView
+              selectedMonth={selectedMonth}
+              legals={legals}
+              onAddLegal={handleAddLegal}
+              onBatchAddLegals={handleBatchAddLegals}
+              onUpdateLegal={handleUpdateLegal}
+              onDeleteLegal={handleDeleteLegal}
+            />
+          )}
 
-        {activeTab === 'safety_plan' && (
-          <SafetyPlanView
-            plans={safetyPlans}
-            onUpdatePlans={(updated) => {
-              setSafetyPlans(updated);
-              SHEStorage.setSafetyPlans(updated);
-            }}
-          />
-        )}
+          {activeTab === 'safety_plan' && (
+            <SafetyPlanView
+              selectedMonth={selectedMonth}
+              plans={safetyPlans}
+              onUpdatePlans={(updated) => {
+                setSafetyPlans(updated);
+                SHEStorage.setSafetyPlans(updated);
+              }}
+            />
+          )}
 
-        {activeTab === 'safety_inspection' && (
-          <SafetyInspectionView
-            inspections={inspections}
-            onAddInspection={handleAddInspection}
-            onUpdateInspection={handleUpdateInspection}
-            onDeleteInspection={handleDeleteInspection}
-          />
-        )}
+          {activeTab === 'safety_inspection' && (
+            <SafetyInspectionView
+              selectedMonth={selectedMonth}
+              inspections={inspections}
+              onAddInspection={handleAddInspection}
+              onUpdateInspection={handleUpdateInspection}
+              onDeleteInspection={handleDeleteInspection}
+            />
+          )}
 
-        {activeTab === 'nearmiss' && (
-          <NearMissView
-            nearMisses={nearMisses}
-            onAddNearMiss={handleAddNearMiss}
-            onUpdateNearMiss={handleUpdateNearMiss}
-            onDeleteNearMiss={handleDeleteNearMiss}
-          />
-        )}
+          {activeTab === 'nearmiss' && (
+            <NearMissView
+              selectedMonth={selectedMonth}
+              nearMisses={nearMisses}
+              onAddNearMiss={handleAddNearMiss}
+              onUpdateNearMiss={handleUpdateNearMiss}
+              onDeleteNearMiss={handleDeleteNearMiss}
+            />
+          )}
 
-        {activeTab === 'accident_incident' && (
-          <AccidentIncidentView
-            accidents={accidents}
-            onAddAccident={handleAddAccident}
-            onUpdateAccident={handleUpdateAccident}
-            onDeleteAccident={handleDeleteAccident}
-          />
-        )}
+          {activeTab === 'accident_incident' && (
+            <AccidentIncidentView
+              selectedMonth={selectedMonth}
+              accidents={accidents}
+              onAddAccident={handleAddAccident}
+              onUpdateAccident={handleUpdateAccident}
+              onDeleteAccident={handleDeleteAccident}
+            />
+          )}
 
-        {activeTab === 'work_permit' && (
-          <WorkPermitView
-            workPermits={workPermits}
-            onAddPermit={handleAddWorkPermit}
-            onUpdatePermit={handleUpdateWorkPermit}
-            onDeletePermit={handleDeleteWorkPermit}
-            onUpdateStatus={handleUpdateWorkPermitStatus}
-          />
-        )}
+          {activeTab === 'work_permit' && (
+            <WorkPermitView
+              selectedMonth={selectedMonth}
+              workPermits={workPermits}
+              onAddPermit={handleAddWorkPermit}
+              onUpdatePermit={handleUpdateWorkPermit}
+              onDeletePermit={handleDeleteWorkPermit}
+              onUpdateStatus={handleUpdateWorkPermitStatus}
+            />
+          )}
 
-        {activeTab === 'safety_kpi' && (
-          <SafetyKPIView
-            kpis={kpis}
-            onAddKPI={handleAddKPI}
-            onUpdateKPI={handleUpdateKPI}
-            onDeleteKPI={handleDeleteKPI}
-          />
-        )}
+          {activeTab === 'safety_kpi' && (
+            <SafetyKPIView
+              selectedMonth={selectedMonth}
+              kpis={kpis}
+              onAddKPI={handleAddKPI}
+              onUpdateKPI={handleUpdateKPI}
+              onDeleteKPI={handleDeleteKPI}
+            />
+          )}
 
-        {activeTab === 'safety_training' && (
-          <SafetyTrainingView
-            trainings={trainings}
-            onAddTraining={handleAddTraining}
-            onUpdateTraining={handleUpdateTraining}
-            onDeleteTraining={handleDeleteTraining}
-          />
-        )}
+          {activeTab === 'safety_training' && (
+            <SafetyTrainingView
+              selectedMonth={selectedMonth}
+              trainings={trainings}
+              onAddTraining={handleAddTraining}
+              onUpdateTraining={handleUpdateTraining}
+              onDeleteTraining={handleDeleteTraining}
+            />
+          )}
 
-        {activeTab === 'safety_news' && (
-          <SafetyNewsView
-            newsList={newsList}
-            onAddNews={handleAddNews}
-            onUpdateNews={handleUpdateNews}
-            onDeleteNews={handleDeleteNews}
-          />
-        )}
-      </main>
+          {activeTab === 'safety_news' && (
+            <SafetyNewsView
+              selectedMonth={selectedMonth}
+              newsList={newsList}
+              onAddNews={handleAddNews}
+              onUpdateNews={handleUpdateNews}
+              onDeleteNews={handleDeleteNews}
+            />
+          )}
+        </main>
+      </div>
 
       {/* Export & Sheets Modal */}
       <ExportDataModal
@@ -374,7 +410,7 @@ export default function App() {
       />
 
       {/* Footer */}
-      <footer className="bg-slate-900 border-t border-slate-800 text-slate-500 text-xs py-4 text-center mt-auto">
+      <footer className="bg-white border-t border-slate-200 text-slate-500 text-xs py-4 text-center mt-auto shadow-xs">
         <p>
           SHE Compliance & Safety Management System © 2026 • ออกแบบตามมาตรฐาน กฎหมายความปลอดภัย และ ISO 45001
         </p>

@@ -22,8 +22,10 @@ import {
 import { SafetyInspection, InspectionChecklistCategory } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
 import { SHEStorage, INITIAL_CHECKLIST_ITEMS } from '../utils/storage';
+import { isDateMatchingSelection } from '../utils/dateUtils';
 
 interface SafetyInspectionViewProps {
+  selectedMonth?: string;
   inspections: SafetyInspection[];
   onAddInspection: (newInspection: SafetyInspection) => void;
   onUpdateInspection: (updatedInspection: SafetyInspection) => void;
@@ -93,6 +95,7 @@ const BLANK_CHECKLIST_ITEMS = [
 ];
 
 export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
+  selectedMonth = 'ALL',
   inspections,
   onAddInspection,
   onUpdateInspection,
@@ -202,11 +205,15 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
   const [findingDetails, setFindingDetails] = useState('');
   const [status, setStatus] = useState<'ดำเนินการเสร็จสิ้น' | 'กำลังดำเนินการ'>('ดำเนินการเสร็จสิ้น');
 
-  const filteredInspections = inspections.filter(i => 
-    i.area.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    i.inspector.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    i.category.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredInspections = inspections.filter(i => {
+    const matchMonth = isDateMatchingSelection(i.date, i.month, selectedMonth);
+    const searchLower = searchTerm.toLowerCase();
+    const matchSearch = 
+      i.area.toLowerCase().includes(searchLower) ||
+      i.inspector.toLowerCase().includes(searchLower) ||
+      i.category.toLowerCase().includes(searchLower);
+    return matchMonth && matchSearch;
+  });
 
   const handleOpenAdd = () => {
     setEditingItem(null);
@@ -874,13 +881,13 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
     <div className="space-y-6">
       
       {/* Header Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center">
-            <SearchCheck className="w-5 h-5 text-emerald-400 mr-2" />
+          <h2 className="text-lg font-bold text-slate-900 flex items-center">
+            <SearchCheck className="w-5 h-5 text-emerald-600 mr-2" />
             1. Safety Inspection (การตรวจประเมินความปลอดภัยและ 5ส)
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             การตรวจตราความปลอดภัยประจำเดือน (Safety Audit) บันทึกคะแนน ข้อพบเห็น และส่งออกพิมพ์แบบฟอร์มตรวจความปลอดภัย
           </p>
         </div>
@@ -890,37 +897,37 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
           {/* Print Blank Form Button */}
           <button
             onClick={() => setIsBlankModalOpen(true)}
-            className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-sky-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
             title="พิมพ์แบบฟอร์มตรวจเปล่าสำหรับนำไปติ๊กตรวจด้วยมือ"
           >
-            <CheckSquare className="w-4 h-4 text-sky-400" />
+            <CheckSquare className="w-4 h-4 text-sky-600" />
             <span>แบบฟอร์มเปล่า (ติ๊กตรวจ)</span>
           </button>
 
           {/* Export Excel Button */}
           <button
             onClick={handleExportExcel}
-            className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-emerald-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
             title="ส่งออกรายการตรวจความปลอดภัยเป็น Excel CSV"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>ส่งออก Excel</span>
           </button>
 
           {/* Print Summary PDF Report */}
           <button
             onClick={handlePrintReport}
-            className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-amber-800 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
             title="พิมพ์รายงานสรุปเป็น PDF"
           >
-            <Printer className="w-4 h-4 text-amber-400" />
+            <Printer className="w-4 h-4 text-amber-600" />
             <span>พิมพ์รายงาน PDF</span>
           </button>
 
           {/* Add Record Button */}
           <button
             onClick={handleOpenAdd}
-            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>บันทึกผลการตรวจ</span>
@@ -929,8 +936,8 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
       </div>
 
       {/* List & Search */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div className="p-4 border-b border-slate-800 flex justify-between items-center">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div className="p-4 border-b border-slate-200 flex justify-between items-center">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -938,15 +945,15 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
               placeholder="ค้นหาพื้นที่ตรวจ, ผู้ตรวจ หรือหมวดหมู่..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+              className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
             />
           </div>
-          <span className="text-xs text-slate-400">ทั้งหมด {filteredInspections.length} รอบการตรวจ</span>
+          <span className="text-xs text-slate-500">ทั้งหมด {filteredInspections.length} รอบการตรวจ</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-slate-300">
-            <thead className="bg-slate-800/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
+          <table className="w-full text-xs text-left text-slate-700">
+            <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-4">วันที่ / รหัส</th>
                 <th className="py-3 px-3">พื้นที่ที่เข้าตรวจ (Area)</th>
@@ -957,53 +964,53 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                 <th className="py-3 px-3 text-center">การจัดการ / พิมพ์</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-slate-200">
               {filteredInspections.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-800/50 transition-colors">
-                  <td className="py-3 px-4 font-mono font-medium text-white">
+                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3 px-4 font-mono font-medium text-slate-900">
                     <div>{item.date}</div>
-                    <span className="text-[10px] text-slate-500">{item.id}</span>
+                    <span className="text-[10px] text-slate-400">{item.id}</span>
                   </td>
 
-                  <td className="py-3 px-3 font-semibold text-slate-200">
+                  <td className="py-3 px-3 font-semibold text-slate-800">
                     <div className="flex items-center">
-                      <Building className="w-3.5 h-3.5 mr-1 text-slate-400" />
+                      <Building className="w-3.5 h-3.5 mr-1 text-slate-500" />
                       {item.area}
                     </div>
-                    <div className="text-[10px] text-slate-400 font-normal mt-0.5">ผู้ตรวจ: {item.inspector}</div>
+                    <div className="text-[10px] text-slate-500 font-normal mt-0.5">ผู้ตรวจ: {item.inspector}</div>
                   </td>
 
-                  <td className="py-3 px-4 text-slate-300">
+                  <td className="py-3 px-4 text-slate-700">
                     {item.category}
                   </td>
 
                   <td className="py-3 px-3 text-center">
                     <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-black border ${
                       item.scorePercentage >= 95
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                         : item.scorePercentage >= 85
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                        : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                        ? 'bg-amber-100 text-amber-800 border-amber-300'
+                        : 'bg-rose-100 text-rose-800 border-rose-300'
                     }`}>
                       {item.scorePercentage}%
                     </span>
-                    <div className="text-[10px] text-slate-400 mt-0.5">
+                    <div className="text-[10px] text-slate-500 mt-0.5">
                       {item.passCheck}/{item.totalCheck} ข้อ
                     </div>
                   </td>
 
-                  <td className="py-3 px-4 text-slate-300 max-w-sm">
+                  <td className="py-3 px-4 text-slate-700 max-w-sm">
                     {item.findingDetails}
                   </td>
 
                   <td className="py-3 px-3 text-center">
                     {item.status === 'ดำเนินการเสร็จสิ้น' ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 border border-emerald-300">
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                         เสร็จสิ้น
                       </span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-300">
                         <Clock className="w-3 h-3 mr-1" />
                         กำลังดำเนินการ
                       </span>
@@ -1015,21 +1022,21 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                       <button
                         onClick={() => handlePrintSingleRecord(item)}
                         title="พิมพ์ใบบันทึกผลตรวจเฉพาะรายการนี้"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-sky-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Printer className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleOpenEdit(item)}
                         title="แก้ไขรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-amber-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDelete(item.id)}
                         title="ลบรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-rose-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1044,43 +1051,43 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-lg w-full p-6 shadow-xl text-slate-200">
-            <h3 className="text-lg font-bold text-white mb-4 flex items-center">
-              <SearchCheck className="w-5 h-5 text-emerald-400 mr-2" />
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-2xl text-slate-800">
+            <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
+              <SearchCheck className="w-5 h-5 text-emerald-600 mr-2" />
               {editingItem ? 'แก้ไขผลการตรวจประเมินความปลอดภัย' : 'บันทึกผลการตรวจประเมินความปลอดภัย'}
             </h3>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">พื้นที่เข้าตรวจ (Area) *</label>
+                <label className="block text-slate-700 font-medium mb-1">พื้นที่เข้าตรวจ (Area) *</label>
                 <input
                   type="text"
                   required
                   placeholder="เช่น อาคารโรงงาน 1 / คลังสินค้า"
                   value={area}
                   onChange={(e) => setArea(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ทีมผู้ตรวจประเมิน</label>
+                  <label className="block text-slate-700 font-medium mb-1">ทีมผู้ตรวจประเมิน</label>
                   <input
                     type="text"
                     value={inspector}
                     onChange={(e) => setInspector(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ประเภทการตรวจ</label>
+                  <label className="block text-slate-700 font-medium mb-1">ประเภทการตรวจ</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="การตรวจความปลอดภัยประจำเดือน (Monthly Safety Audit)">การตรวจความปลอดภัยประจำเดือน</option>
                     <option value="การตรวจ 5ส และความปลอดภัย">การตรวจ 5ส และความปลอดภัย</option>
@@ -1092,61 +1099,61 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">จำนวนข้อที่ตรวจทั้งหมด</label>
+                  <label className="block text-slate-700 font-medium mb-1">จำนวนข้อที่ตรวจทั้งหมด</label>
                   <input
                     type="number"
                     value={totalCheck}
                     onChange={(e) => setTotalCheck(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">จำนวนข้อที่ผ่านเกณฑ์</label>
+                  <label className="block text-slate-700 font-medium mb-1">จำนวนข้อที่ผ่านเกณฑ์</label>
                   <input
                     type="number"
                     value={passCheck}
                     onChange={(e) => setPassCheck(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">รายละเอียดข้อพบเห็นและการแก้ไข (Findings) *</label>
+                <label className="block text-slate-700 font-medium mb-1">รายละเอียดข้อพบเห็นและการแก้ไข (Findings) *</label>
                 <textarea
                   required
                   rows={3}
                   placeholder="เช่น พบสายไฟชำรุด 1 จุด ได้แก้ไขเปลี่ยนใหม่เรียบร้อย"
                   value={findingDetails}
                   onChange={(e) => setFindingDetails(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">สถานะ</label>
+                <label className="block text-slate-700 font-medium mb-1">สถานะ</label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as 'ดำเนินการเสร็จสิ้น' | 'กำลังดำเนินการ')}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                 >
                   <option value="ดำเนินการเสร็จสิ้น">ดำเนินการเสร็จสิ้น</option>
                   <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
                 </select>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-800">
+              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold shadow-xs"
                 >
                   {editingItem ? 'บันทึกการแก้ไข' : 'บันทึกผลการตรวจ'}
                 </button>
@@ -1158,16 +1165,16 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
 
       {/* Preview Blank Form Modal */}
       {isBlankModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-6 shadow-2xl text-slate-200 my-6">
-            <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full p-6 shadow-2xl text-slate-800 my-6">
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-200">
               <div className="flex items-center space-x-2">
-                <CheckSquare className="w-6 h-6 text-sky-400" />
+                <CheckSquare className="w-6 h-6 text-sky-600" />
                 <div>
-                  <h3 className="text-base font-bold text-white">
+                  <h3 className="text-base font-bold text-slate-900">
                     ตัวอย่างแบบฟอร์มตรวจประเมินความปลอดภัยเปล่า (Blank Inspection Checklist)
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     พิมพ์เอกสารลงกระดาษเพื่อให้นำไปติ๊กตรวจความปลอดภัยและ 5ส ในพื้นที่จริง
                   </p>
                 </div>
@@ -1175,32 +1182,32 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
 
               <button
                 onClick={() => setIsBlankModalOpen(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Checklist Overview Preview & Interactive Editor */}
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs space-y-4 max-h-[60vh] overflow-y-auto">
-              <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-slate-300 flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-4 max-h-[60vh] overflow-y-auto">
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-slate-700 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
                 <div>
-                  <div className="font-bold text-sky-400 text-sm">จัดการหัวข้อและรายการตรวจความปลอดภัย SHE & 5S</div>
-                  <p className="text-slate-400 text-[11px]">
+                  <div className="font-bold text-sky-700 text-sm">จัดการหัวข้อและรายการตรวจความปลอดภัย SHE & 5S</div>
+                  <p className="text-slate-500 text-[11px]">
                     คุณสามารถแก้ไข ลบ หรือเพิ่มหัวข้อหลักและข้อตรวจย่อยเพิ่มเติมได้ตลอดเวลา (ระบบบันทึกอัตโนมัติ)
                   </p>
                 </div>
                 <div className="flex items-center space-x-2">
                   <button
                     onClick={() => setIsAddCategoryOpen(true)}
-                    className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center space-x-1 cursor-pointer transition-colors"
+                    className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center space-x-1 cursor-pointer transition-colors shadow-2xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>เพิ่มหมวดหมู่ใหม่</span>
                   </button>
                   <button
                     onClick={handleResetChecklist}
-                    className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+                    className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs border border-slate-300 flex items-center space-x-1 cursor-pointer transition-colors"
                     title="คืนค่าหมวดหมู่มาตรฐานเริ่มต้น"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -1211,15 +1218,15 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
 
               {/* Add Category Form */}
               {isAddCategoryOpen && (
-                <form onSubmit={handleSaveNewCategory} className="bg-indigo-950/40 border border-indigo-800/60 rounded-lg p-3 space-y-2">
-                  <div className="font-semibold text-indigo-300 text-xs">เพิ่มหมวดหมู่ความปลอดภัยใหม่ (หัวข้อหลัก)</div>
+                <form onSubmit={handleSaveNewCategory} className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 space-y-2">
+                  <div className="font-semibold text-indigo-900 text-xs">เพิ่มหมวดหมู่ความปลอดภัยใหม่ (หัวข้อหลัก)</div>
                   <div className="flex space-x-2">
                     <input
                       type="text"
                       placeholder="เช่น 8. หมวดการจัดการขยะและสิ่งแวดล้อม..."
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                      className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
                       required
                     />
                     <button
@@ -1231,7 +1238,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsAddCategoryOpen(false)}
-                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg cursor-pointer"
+                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer border border-slate-300"
                     >
                       ยกเลิก
                     </button>
@@ -1240,7 +1247,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
               )}
 
               {checklistCategories.map((cat) => (
-                <div key={cat.id} className="bg-slate-900/70 border border-slate-800 rounded-lg p-3 space-y-2">
+                <div key={cat.id} className="bg-white border border-slate-200 rounded-lg p-3 space-y-2 shadow-2xs">
                   {/* Category Header */}
                   <div className="flex items-center justify-between">
                     {editingCatId === cat.id ? (
@@ -1249,7 +1256,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                           type="text"
                           value={editingCatName}
                           onChange={(e) => setEditingCatName(e.target.value)}
-                          className="flex-1 bg-slate-950 border border-slate-700 rounded p-1 text-xs text-white"
+                          className="flex-1 bg-white border border-slate-300 rounded p-1 text-xs text-slate-800"
                         />
                         <button
                           onClick={() => handleSaveEditCategory(cat.id)}
@@ -1259,13 +1266,13 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                         </button>
                         <button
                           onClick={() => setEditingCatId(null)}
-                          className="px-2 py-1 bg-slate-800 text-slate-300 text-[11px] rounded cursor-pointer"
+                          className="px-2 py-1 bg-slate-100 text-slate-700 border border-slate-300 text-[11px] rounded cursor-pointer"
                         >
                           ยกเลิก
                         </button>
                       </div>
                     ) : (
-                      <h4 className="font-semibold text-slate-200 text-xs text-emerald-400 flex items-center">
+                      <h4 className="font-semibold text-slate-900 text-xs text-emerald-700 flex items-center">
                         <span>{cat.category}</span>
                       </h4>
                     )}
@@ -1278,14 +1285,14 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                               setEditingCatId(cat.id);
                               setEditingCatName(cat.category);
                             }}
-                            className="p-1 hover:bg-slate-800 text-slate-400 hover:text-amber-400 rounded transition-colors cursor-pointer"
+                            className="p-1 hover:bg-slate-100 text-slate-400 hover:text-amber-600 rounded transition-colors cursor-pointer"
                             title="แก้ไขชื่อหมวดหมู่"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => handleDeleteCategory(cat.id)}
-                            className="p-1 hover:bg-slate-800 text-slate-400 hover:text-rose-400 rounded transition-colors cursor-pointer"
+                            className="p-1 hover:bg-slate-100 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
                             title="ลบหมวดหมู่นี้"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1301,14 +1308,14 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                       const isEditingThisItem = editingItemLocation?.catId === cat.id && editingItemLocation?.itemIndex === iIdx;
 
                       return (
-                        <li key={iIdx} className="text-slate-300 flex items-start justify-between group space-x-2 bg-slate-950/40 p-1.5 rounded border border-slate-800/50">
+                        <li key={iIdx} className="text-slate-700 flex items-start justify-between group space-x-2 bg-slate-50 p-1.5 rounded border border-slate-200">
                           {isEditingThisItem ? (
                             <div className="flex items-center space-x-2 w-full">
                               <input
                                 type="text"
                                 value={editingItemText}
                                 onChange={(e) => setEditingItemText(e.target.value)}
-                                className="flex-1 bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white"
+                                className="flex-1 bg-white border border-slate-300 rounded p-1 text-xs text-slate-800"
                               />
                               <button
                                 onClick={() => handleSaveEditItem(cat.id, iIdx)}
@@ -1318,7 +1325,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                               </button>
                               <button
                                 onClick={() => setEditingItemLocation(null)}
-                                className="px-2 py-0.5 bg-slate-800 text-slate-300 text-[10px] rounded cursor-pointer"
+                                className="px-2 py-0.5 bg-slate-100 text-slate-700 border border-slate-300 text-[10px] rounded cursor-pointer"
                               >
                                 ยกเลิก
                               </button>
@@ -1326,7 +1333,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                           ) : (
                             <>
                               <div className="flex items-start space-x-2">
-                                <span className="w-3.5 h-3.5 rounded border border-slate-600 bg-slate-800 shrink-0 mt-0.5"></span>
+                                <span className="w-3.5 h-3.5 rounded border border-slate-300 bg-white shrink-0 mt-0.5"></span>
                                 <span className="text-[11px] leading-snug">{itemText}</span>
                               </div>
                               <div className="flex items-center space-x-1 shrink-0 opacity-80 group-hover:opacity-100">
@@ -1335,14 +1342,14 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                                     setEditingItemLocation({ catId: cat.id, itemIndex: iIdx });
                                     setEditingItemText(itemText);
                                   }}
-                                  className="p-1 hover:bg-slate-800 text-slate-400 hover:text-amber-300 rounded cursor-pointer"
+                                  className="p-1 hover:bg-slate-200 text-slate-400 hover:text-amber-600 rounded cursor-pointer"
                                   title="แก้ไขข้อความ"
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </button>
                                 <button
                                   onClick={() => handleDeleteItem(cat.id, iIdx)}
-                                  className="p-1 hover:bg-slate-800 text-slate-400 hover:text-rose-400 rounded cursor-pointer"
+                                  className="p-1 hover:bg-slate-200 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
                                   title="ลบข้อตรวจนี้"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -1363,7 +1370,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                         placeholder="พิมพ์รายละเอียดข้อตรวจย่อยเพิ่มเติม..."
                         value={newItemText}
                         onChange={(e) => setNewItemText(e.target.value)}
-                        className="flex-1 bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                        className="flex-1 bg-white border border-slate-300 rounded p-1.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
                       />
                       <button
                         onClick={() => handleSaveNewItem(cat.id)}
@@ -1376,7 +1383,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                           setAddingItemCatId(null);
                           setNewItemText('');
                         }}
-                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs cursor-pointer"
+                        className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded text-xs cursor-pointer"
                       >
                         ยกเลิก
                       </button>
@@ -1387,7 +1394,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                         setAddingItemCatId(cat.id);
                         setNewItemText('');
                       }}
-                      className="text-[11px] text-indigo-400 hover:text-indigo-300 flex items-center space-x-1 pt-1 font-medium cursor-pointer"
+                      className="text-[11px] text-indigo-600 hover:text-indigo-800 flex items-center space-x-1 pt-1 font-medium cursor-pointer"
                     >
                       <Plus className="w-3 h-3" />
                       <span>+ เพิ่มข้อตรวจย่อยในหมวดนี้</span>
@@ -1398,16 +1405,16 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
             </div>
 
             {/* Modal Actions */}
-            <div className="flex justify-between items-center pt-4 border-t border-slate-800 mt-4">
-              <div className="text-xs text-slate-400 flex items-center">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 mr-1.5" />
+            <div className="flex justify-between items-center pt-4 border-t border-slate-200 mt-4">
+              <div className="text-xs text-slate-500 flex items-center">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 mr-1.5" />
                 <span>พร้อมพิมพ์ช่องลงนามผู้ตรวจ, ผู้รับการตรวจ และ จป.วิชาชีพ</span>
               </div>
 
               <div className="flex space-x-2">
                 <button
                   onClick={() => setIsBlankModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer text-xs"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer text-xs"
                 >
                   ปิดหน้าต่าง
                 </button>
@@ -1416,7 +1423,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                     setIsBlankModalOpen(false);
                     handlePrintBlankChecklist();
                   }}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition-colors cursor-pointer text-xs flex items-center space-x-1.5"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition-colors cursor-pointer text-xs flex items-center space-x-1.5 shadow-2xs"
                 >
                   <Printer className="w-4 h-4" />
                   <span>พิมพ์แบบฟอร์มเปล่า (PDF / Paper)</span>

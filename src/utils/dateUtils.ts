@@ -121,3 +121,75 @@ export const calculateSafeWorkingDaysStats = (
     latestLtiDateFormatted,
   };
 };
+
+/**
+ * Checks if a given date or month string matches the active selectedMonth filter from the header.
+ * selectedMonth can be 'ALL', 'YYYY' (e.g. '2026'), or 'YYYY-MM' (e.g. '2026-03').
+ */
+export const isDateMatchingSelection = (
+  dateStr?: string,
+  monthStr?: string,
+  selectedMonth: string = 'ALL'
+): boolean => {
+  if (!selectedMonth || selectedMonth === 'ALL') return true;
+
+  const target = dateStr || monthStr || '';
+  if (!target) return true;
+
+  const isYearOnly = selectedMonth.length === 4;
+  const yearStr = selectedMonth.slice(0, 4);
+  const buddhistYearStr = (parseInt(yearStr, 10) + 543).toString();
+
+  if (isYearOnly) {
+    return target.includes(yearStr) || target.includes(buddhistYearStr) || (monthStr ? monthStr.startsWith(yearStr) : false);
+  }
+
+  // selectedMonth is 'YYYY-MM', e.g. '2026-03'
+  const targetMonthNum = selectedMonth.slice(5, 7); // '03'
+
+  if (target.startsWith(selectedMonth)) return true;
+  if (monthStr && monthStr === selectedMonth) return true;
+
+  // Check Thai slash format DD/MM/YYYY or DD/MM/2569
+  if (target.includes('/')) {
+    const parts = target.split('/');
+    if (parts.length === 3) {
+      const m = parts[1].padStart(2, '0');
+      const y = parts[2];
+      return (y === yearStr || y === buddhistYearStr) && m === targetMonthNum;
+    }
+  }
+
+  return false;
+};
+
+/**
+ * Returns a human-readable Thai label for the selected month/year filter
+ */
+export const getFilterLabel = (selectedMonth: string = 'ALL'): string => {
+  if (!selectedMonth || selectedMonth === 'ALL') {
+    return 'แสดงข้อมูลภาพรวมทุกปี (2024 - 2026)';
+  }
+
+  const thaiMonths = [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+  ];
+
+  if (selectedMonth.length === 4) {
+    const yearAD = parseInt(selectedMonth, 10);
+    const yearBE = yearAD + 543;
+    return `แสดงข้อมูลปี ${yearBE} (${yearAD})`;
+  }
+
+  if (selectedMonth.includes('-')) {
+    const [yearADStr, monthStr] = selectedMonth.split('-');
+    const monthIdx = parseInt(monthStr, 10) - 1;
+    const yearAD = parseInt(yearADStr, 10);
+    const yearBE = yearAD + 543;
+    const monthName = thaiMonths[monthIdx] || monthStr;
+    return `แสดงข้อมูลเดือน ${monthName} ${yearBE} (${yearAD})`;
+  }
+
+  return 'แสดงข้อมูลตามเงื่อนไขที่เลือก';
+};

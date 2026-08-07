@@ -16,8 +16,10 @@ import {
   Maximize2
 } from 'lucide-react';
 import { NearMissRecord, RiskLevel, StatusType } from '../types';
+import { isDateMatchingSelection } from '../utils/dateUtils';
 
 interface NearMissViewProps {
+  selectedMonth?: string;
   nearMisses: NearMissRecord[];
   onAddNearMiss: (newNM: NearMissRecord) => void;
   onUpdateNearMiss: (updatedNM: NearMissRecord) => void;
@@ -25,6 +27,7 @@ interface NearMissViewProps {
 }
 
 export const NearMissView: React.FC<NearMissViewProps> = ({
+  selectedMonth = 'ALL',
   nearMisses,
   onAddNearMiss,
   onUpdateNearMiss,
@@ -52,12 +55,16 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
   const beforeFileInputRef = useRef<HTMLInputElement>(null);
   const afterFileInputRef = useRef<HTMLInputElement>(null);
 
-  const filteredNM = nearMisses.filter(n =>
-    n.hazardType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    n.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    n.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    n.location.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredNM = nearMisses.filter(n => {
+    const matchMonth = isDateMatchingSelection(n.date, n.month, selectedMonth);
+    const searchLower = searchTerm.toLowerCase();
+    const matchSearch = 
+      n.hazardType.toLowerCase().includes(searchLower) ||
+      n.description.toLowerCase().includes(searchLower) ||
+      n.department.toLowerCase().includes(searchLower) ||
+      n.location.toLowerCase().includes(searchLower);
+    return matchMonth && matchSearch;
+  });
 
   // Helper to compress and convert image to base64
   const processImageFile = (file: File, callback: (base64: string) => void) => {
@@ -190,13 +197,13 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
   const getRiskBadge = (level: RiskLevel) => {
     switch (level) {
       case 'สูงมาก':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">สูงมาก</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">สูงมาก</span>;
       case 'สูง':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">สูง</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">สูง</span>;
       case 'ปานกลาง':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">ปานกลาง</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-300">ปานกลาง</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">ต่ำ</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">ต่ำ</span>;
     }
   };
 
@@ -204,20 +211,20 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
     <div className="space-y-6">
       
       {/* Header Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center">
-            <Zap className="w-5 h-5 text-amber-400 mr-2" />
+          <h2 className="text-lg font-bold text-slate-900 flex items-center">
+            <Zap className="w-5 h-5 text-amber-600 mr-2" />
             2. Nearmiss (บันทึกเหตุการณ์เกือบเกิดอุบัติเหตุ)
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             รายงานและแก้ไขเหตุการณ์เกือบเกิดอุบัติเหตุก่อนกลายเป็นอุบัติเหตุจริง พร้อมแนบภาพเปรียบเทียบ Before / After
           </p>
         </div>
 
         <button
           onClick={handleOpenAdd}
-          className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-sm cursor-pointer self-start md:self-auto"
+          className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-xs cursor-pointer self-start md:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>รายงาน Near Miss ใหม่</span>
@@ -225,8 +232,8 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
       </div>
 
       {/* Near Miss Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div className="p-4 border-b border-slate-800 flex justify-between items-center">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div className="p-4 border-b border-slate-200 flex justify-between items-center">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -234,15 +241,15 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
               placeholder="ค้นหาสภาพอันตราย, สถานที่ หรือแผนก..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+              className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
             />
           </div>
-          <span className="text-xs text-slate-400">พบ {filteredNM.length} รายการ</span>
+          <span className="text-xs text-slate-500">พบ {filteredNM.length} รายการ</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-slate-300">
-            <thead className="bg-slate-800/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
+          <table className="w-full text-xs text-left text-slate-700">
+            <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-4">วันที่ / รหัส</th>
                 <th className="py-3 px-3">รูปภาพ Before / After</th>
@@ -255,12 +262,12 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                 <th className="py-3 px-3 text-center">การจัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-slate-200">
               {filteredNM.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-800/50 transition-colors">
-                  <td className="py-3 px-4 font-mono font-medium text-white">
+                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3 px-4 font-mono font-medium text-slate-900">
                     <div>{item.date}</div>
-                    <span className="text-[10px] text-slate-500">{item.id}</span>
+                    <span className="text-[10px] text-slate-400">{item.id}</span>
                   </td>
 
                   {/* Before / After Images Column */}
@@ -268,74 +275,74 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                     {item.beforeImage || item.afterImage ? (
                       <button
                         onClick={() => setPreviewModalItem(item)}
-                        className="group flex items-center space-x-1.5 bg-slate-800/80 hover:bg-slate-700/80 p-1.5 rounded-lg border border-slate-700 transition-all cursor-pointer"
+                        className="group flex items-center space-x-1.5 bg-slate-50 hover:bg-slate-100 p-1.5 rounded-lg border border-slate-200 transition-all cursor-pointer"
                         title="คลิกเพื่อดูรูปเปรียบเทียบ Before & After ขนาดใหญ่"
                       >
-                        <div className="relative w-10 h-10 rounded overflow-hidden bg-slate-900 border border-rose-500/40">
+                        <div className="relative w-10 h-10 rounded overflow-hidden bg-slate-100 border border-rose-300">
                           {item.beforeImage ? (
                             <img src={item.beforeImage} alt="Before" className="w-full h-full object-cover" />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-[8px] text-slate-500">ไม่มีรูป</div>
+                            <div className="w-full h-full flex items-center justify-center text-[8px] text-slate-400">ไม่มีรูป</div>
                           )}
-                          <span className="absolute bottom-0 left-0 right-0 bg-rose-950/90 text-rose-300 text-[7px] font-bold text-center py-0.5">BEFORE</span>
+                          <span className="absolute bottom-0 left-0 right-0 bg-rose-600 text-white text-[7px] font-bold text-center py-0.5">BEFORE</span>
                         </div>
 
-                        <ArrowRight className="w-3 h-3 text-slate-500 group-hover:text-emerald-400 transition-colors shrink-0" />
+                        <ArrowRight className="w-3 h-3 text-slate-400 group-hover:text-emerald-600 transition-colors shrink-0" />
 
-                        <div className="relative w-10 h-10 rounded overflow-hidden bg-slate-900 border border-emerald-500/40">
+                        <div className="relative w-10 h-10 rounded overflow-hidden bg-slate-100 border border-emerald-300">
                           {item.afterImage ? (
                             <img src={item.afterImage} alt="After" className="w-full h-full object-cover" />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-[8px] text-slate-500">ไม่มีรูป</div>
+                            <div className="w-full h-full flex items-center justify-center text-[8px] text-slate-400">ไม่มีรูป</div>
                           )}
-                          <span className="absolute bottom-0 left-0 right-0 bg-emerald-950/90 text-emerald-300 text-[7px] font-bold text-center py-0.5">AFTER</span>
+                          <span className="absolute bottom-0 left-0 right-0 bg-emerald-600 text-white text-[7px] font-bold text-center py-0.5">AFTER</span>
                         </div>
 
-                        <div className="p-1 text-slate-400 group-hover:text-white">
+                        <div className="p-1 text-slate-400 group-hover:text-slate-800">
                           <Maximize2 className="w-3.5 h-3.5" />
                         </div>
                       </button>
                     ) : (
                       <button
                         onClick={() => handleOpenEdit(item)}
-                        className="inline-flex items-center space-x-1 px-2 py-1 bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-amber-300 border border-slate-700/60 border-dashed rounded text-[11px] transition-colors cursor-pointer"
+                        className="inline-flex items-center space-x-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-amber-700 border border-slate-300 border-dashed rounded text-[11px] transition-colors cursor-pointer"
                       >
-                        <Camera className="w-3 h-3 text-amber-400" />
+                        <Camera className="w-3 h-3 text-amber-600" />
                         <span>+ แนบรูปภาพ</span>
                       </button>
                     )}
                   </td>
 
-                  <td className="py-3 px-3 text-slate-200">
+                  <td className="py-3 px-3 text-slate-800">
                     <div className="font-semibold">{item.department}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">{item.location}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{item.location}</div>
                   </td>
 
-                  <td className="py-3 px-3 text-amber-300 font-medium">
+                  <td className="py-3 px-3 text-amber-700 font-medium">
                     {item.hazardType}
                   </td>
 
-                  <td className="py-3 px-4 text-slate-300 max-w-xs">
+                  <td className="py-3 px-4 text-slate-700 max-w-xs">
                     <p>{item.description}</p>
-                    <span className="text-[10px] text-slate-400 block mt-1">ผู้แจ้ง: {item.reportedBy}</span>
+                    <span className="text-[10px] text-slate-500 block mt-1">ผู้แจ้ง: {item.reportedBy}</span>
                   </td>
 
                   <td className="py-3 px-3 text-center">
                     {getRiskBadge(item.riskLevel)}
                   </td>
 
-                  <td className="py-3 px-4 text-slate-300 max-w-xs">
+                  <td className="py-3 px-4 text-slate-700 max-w-xs">
                     {item.correctiveAction}
                   </td>
 
                   <td className="py-3 px-3 text-center">
                     {item.status === 'ดำเนินการเสร็จสิ้น' ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 border border-emerald-300">
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                         เสร็จสิ้น
                       </span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-300">
                         <Clock className="w-3 h-3 mr-1" />
                         กำลังดำเนินการ
                       </span>
@@ -347,14 +354,14 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                       <button
                         onClick={() => handleOpenEdit(item)}
                         title="แก้ไขรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-amber-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDelete(item.id)}
                         title="ลบรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-rose-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -369,16 +376,16 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-2xl w-full p-6 shadow-2xl text-slate-200 my-8">
-            <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
-              <h3 className="text-base font-bold text-white flex items-center">
-                <Zap className="w-5 h-5 text-amber-400 mr-2" />
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-2xl w-full p-6 shadow-2xl text-slate-800 my-8">
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900 flex items-center">
+                <Zap className="w-5 h-5 text-amber-600 mr-2" />
                 {editingItem ? 'แก้ไขรายการ Near Miss' : 'รายงานเหตุการณ์เกือบเกิดอุบัติเหตุ (Near Miss)'}
               </h3>
               <button 
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -387,11 +394,11 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">แผนกที่เกิดเหตุ</label>
+                  <label className="block text-slate-700 font-medium mb-1">แผนกที่เกิดเหตุ</label>
                   <select
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="ฝ่ายผลิต">ฝ่ายผลิต</option>
                     <option value="คลังสินค้า">คลังสินค้า</option>
@@ -402,37 +409,37 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">สถานที่เกิดเหตุละเอียด *</label>
+                  <label className="block text-slate-700 font-medium mb-1">สถานที่เกิดเหตุรายละเอียด *</label>
                   <input
                     type="text"
                     required
                     placeholder="เช่น ทางเดินหน้าตู้ MDB"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ประเภทสภาพอันตราย *</label>
+                  <label className="block text-slate-700 font-medium mb-1">ประเภทสภาพอันตราย *</label>
                   <input
                     type="text"
                     required
                     placeholder="เช่น น้ำมันรั่วซึมบนพื้น"
                     value={hazardType}
                     onChange={(e) => setHazardType(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ระดับความเสี่ยงคาดการณ์</label>
+                  <label className="block text-slate-700 font-medium mb-1">ระดับความเสี่ยงคาดการณ์</label>
                   <select
                     value={riskLevel}
                     onChange={(e) => setRiskLevel(e.target.value as RiskLevel)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="สูงมาก">สูงมาก</option>
                     <option value="สูง">สูง</option>
@@ -443,44 +450,44 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">รายละเอียดเหตุการณ์ Near Miss *</label>
+                <label className="block text-slate-700 font-medium mb-1">รายละเอียดเหตุการณ์ Near Miss *</label>
                 <textarea
                   required
                   rows={2}
                   placeholder="เช่น พนักงานเดินเกือบสไลด์ล้มเนื่องจากพบคราบน้ำมันบนพื้น..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">การแก้ไขเบื้องต้น / มาตรการป้องกัน *</label>
+                <label className="block text-slate-700 font-medium mb-1">การแก้ไขเบื้องต้น / มาตรการป้องกัน *</label>
                 <textarea
                   required
                   rows={2}
                   placeholder="เช่น เช็ดทำความสะอาดทันที และนำซับน้ำมันไปซ่อมแซม"
                   value={correctiveAction}
                   onChange={(e) => setCorrectiveAction(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               {/* Before & After Image Attachments */}
-              <div className="bg-slate-800/60 border border-slate-700/80 rounded-xl p-3.5 space-y-3">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-200 flex items-center space-x-1.5">
-                    <Camera className="w-4 h-4 text-emerald-400" />
+                  <span className="font-semibold text-slate-800 flex items-center space-x-1.5">
+                    <Camera className="w-4 h-4 text-emerald-600" />
                     <span>แนบรูปภาพเปรียบเทียบ Before & After</span>
                   </span>
-                  <span className="text-[10px] text-slate-400">(รองรับการอัปโหลดรูปภาพ หรือใส่ URL)</span>
+                  <span className="text-[10px] text-slate-500">(รองรับการอัปโหลดรูปภาพ หรือใส่ URL)</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Before Image Input */}
-                  <div className="bg-slate-900/80 border border-rose-500/30 rounded-lg p-3 space-y-2">
+                  <div className="bg-white border border-rose-200 rounded-lg p-3 space-y-2">
                     <div className="flex justify-between items-center">
-                      <span className="text-rose-400 font-bold text-[11px] flex items-center">
+                      <span className="text-rose-700 font-bold text-[11px] flex items-center">
                         <span className="w-2 h-2 rounded-full bg-rose-500 mr-1.5"></span>
                         รูปภาพก่อนแก้ไข (Before)
                       </span>
@@ -488,7 +495,7 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setBeforeImage('')}
-                          className="text-rose-400 hover:text-rose-300 text-[10px] underline flex items-center"
+                          className="text-rose-600 hover:text-rose-700 text-[10px] underline flex items-center"
                         >
                           <X className="w-3 h-3 mr-0.5" /> ลบรูป
                         </button>
@@ -496,26 +503,26 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                     </div>
 
                     {beforeImage ? (
-                      <div className="relative group rounded-lg overflow-hidden border border-slate-700 aspect-video bg-black/40">
+                      <div className="relative group rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100">
                         <img src={beforeImage} alt="Before Preview" className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity gap-2">
+                        <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity gap-2">
                           <button
                             type="button"
                             onClick={() => beforeFileInputRef.current?.click()}
-                            className="p-1.5 bg-slate-800 text-white rounded-md text-[10px] flex items-center hover:bg-slate-700"
+                            className="p-1.5 bg-white text-slate-800 rounded-md text-[10px] flex items-center hover:bg-slate-100"
                           >
                             <Pencil className="w-3 h-3 mr-1" /> เปลี่ยนรูป
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="border-2 border-dashed border-slate-700 hover:border-rose-500/50 rounded-lg p-3 text-center transition-colors bg-slate-900/50">
-                        <Upload className="w-6 h-6 text-slate-500 mx-auto mb-1" />
-                        <p className="text-[10px] text-slate-400 mb-2">อัปโหลดรูปก่อนแก้ไข</p>
+                      <div className="border-2 border-dashed border-slate-300 hover:border-rose-400 rounded-lg p-3 text-center transition-colors bg-slate-50">
+                        <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1" />
+                        <p className="text-[10px] text-slate-500 mb-2">อัปโหลดรูปก่อนแก้ไข</p>
                         <button
                           type="button"
                           onClick={() => beforeFileInputRef.current?.click()}
-                          className="px-3 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 rounded text-[10px] font-medium transition-colors cursor-pointer"
+                          className="px-3 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 rounded text-[10px] font-medium transition-colors cursor-pointer"
                         >
                           เลือกไฟล์รูป
                         </button>
@@ -538,14 +545,14 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                       placeholder="หรือวาง URL รูปภาพ Before..."
                       value={beforeImage}
                       onChange={(e) => setBeforeImage(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded p-1.5 text-[10px] text-slate-300 focus:outline-none focus:border-rose-500"
+                      className="w-full bg-white border border-slate-300 rounded p-1.5 text-[10px] text-slate-700 focus:outline-none focus:border-rose-500"
                     />
                   </div>
 
                   {/* After Image Input */}
-                  <div className="bg-slate-900/80 border border-emerald-500/30 rounded-lg p-3 space-y-2">
+                  <div className="bg-white border border-emerald-200 rounded-lg p-3 space-y-2">
                     <div className="flex justify-between items-center">
-                      <span className="text-emerald-400 font-bold text-[11px] flex items-center">
+                      <span className="text-emerald-700 font-bold text-[11px] flex items-center">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>
                         รูปภาพหลังแก้ไข (After)
                       </span>
@@ -553,7 +560,7 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setAfterImage('')}
-                          className="text-rose-400 hover:text-rose-300 text-[10px] underline flex items-center"
+                          className="text-rose-600 hover:text-rose-700 text-[10px] underline flex items-center"
                         >
                           <X className="w-3 h-3 mr-0.5" /> ลบรูป
                         </button>
@@ -561,26 +568,26 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                     </div>
 
                     {afterImage ? (
-                      <div className="relative group rounded-lg overflow-hidden border border-slate-700 aspect-video bg-black/40">
+                      <div className="relative group rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100">
                         <img src={afterImage} alt="After Preview" className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity gap-2">
+                        <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity gap-2">
                           <button
                             type="button"
                             onClick={() => afterFileInputRef.current?.click()}
-                            className="p-1.5 bg-slate-800 text-white rounded-md text-[10px] flex items-center hover:bg-slate-700"
+                            className="p-1.5 bg-white text-slate-800 rounded-md text-[10px] flex items-center hover:bg-slate-100"
                           >
                             <Pencil className="w-3 h-3 mr-1" /> เปลี่ยนรูป
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="border-2 border-dashed border-slate-700 hover:border-emerald-500/50 rounded-lg p-3 text-center transition-colors bg-slate-900/50">
-                        <Upload className="w-6 h-6 text-slate-500 mx-auto mb-1" />
-                        <p className="text-[10px] text-slate-400 mb-2">อัปโหลดรูปหลังแก้ไขเสร็จ</p>
+                      <div className="border-2 border-dashed border-slate-300 hover:border-emerald-400 rounded-lg p-3 text-center transition-colors bg-slate-50">
+                        <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1" />
+                        <p className="text-[10px] text-slate-500 mb-2">อัปโหลดรูปหลังแก้ไขเสร็จ</p>
                         <button
                           type="button"
                           onClick={() => afterFileInputRef.current?.click()}
-                          className="px-3 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded text-[10px] font-medium transition-colors cursor-pointer"
+                          className="px-3 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 rounded text-[10px] font-medium transition-colors cursor-pointer"
                         >
                           เลือกไฟล์รูป
                         </button>
@@ -603,7 +610,7 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                       placeholder="หรือวาง URL รูปภาพ After..."
                       value={afterImage}
                       onChange={(e) => setAfterImage(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded p-1.5 text-[10px] text-slate-300 focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-white border border-slate-300 rounded p-1.5 text-[10px] text-slate-700 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                 </div>
@@ -611,22 +618,22 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ชื่อผู้รายงาน</label>
+                  <label className="block text-slate-700 font-medium mb-1">ชื่อผู้รายงาน</label>
                   <input
                     type="text"
                     placeholder="เช่น นายสมชาย ปลอดภัย"
                     value={reportedBy}
                     onChange={(e) => setReportedBy(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">สถานะการแก้ไข</label>
+                  <label className="block text-slate-700 font-medium mb-1">สถานะการแก้ไข</label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as StatusType)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="ดำเนินการเสร็จสิ้น">ดำเนินการเสร็จสิ้น</option>
                     <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
@@ -634,17 +641,17 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-800">
+              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold shadow-xs"
                 >
                   {editingItem ? 'บันทึกการแก้ไข' : 'บันทึก Near Miss'}
                 </button>
@@ -656,25 +663,25 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
 
       {/* Lightbox Side-by-Side Comparison Preview Modal */}
       {previewModalItem && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full p-6 shadow-2xl text-slate-200 my-6 relative">
-            <div className="flex justify-between items-start mb-4 pb-3 border-b border-slate-800">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full p-6 shadow-2xl text-slate-800 my-6 relative">
+            <div className="flex justify-between items-start mb-4 pb-3 border-b border-slate-200">
               <div>
                 <div className="flex items-center space-x-2">
-                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
                     {previewModalItem.id}
                   </span>
-                  <span className="text-xs text-slate-400">{previewModalItem.date}</span>
+                  <span className="text-xs text-slate-500">{previewModalItem.date}</span>
                   {getRiskBadge(previewModalItem.riskLevel)}
                 </div>
-                <h3 className="text-base font-bold text-white mt-1">
+                <h3 className="text-base font-bold text-slate-900 mt-1">
                   {previewModalItem.hazardType} ({previewModalItem.department} - {previewModalItem.location})
                 </h3>
               </div>
 
               <button
                 onClick={() => setPreviewModalItem(null)}
-                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-6 h-6" />
               </button>
@@ -683,67 +690,67 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
             {/* Side by side image container */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
               {/* BEFORE */}
-              <div className="bg-slate-950 border border-rose-500/30 rounded-xl overflow-hidden flex flex-col">
-                <div className="bg-rose-950/60 border-b border-rose-500/30 px-3 py-2 flex justify-between items-center">
-                  <span className="font-bold text-xs text-rose-300 flex items-center">
+              <div className="bg-slate-50 border border-rose-200 rounded-xl overflow-hidden flex flex-col">
+                <div className="bg-rose-100 border-b border-rose-200 px-3 py-2 flex justify-between items-center">
+                  <span className="font-bold text-xs text-rose-800 flex items-center">
                     <span className="w-2 h-2 rounded-full bg-rose-500 mr-2"></span>
                      BEFORE (สภาพอันตรายก่อนแก้ไข)
                   </span>
                 </div>
-                <div className="p-3 flex-1 flex items-center justify-center bg-black/40 min-h-[220px]">
+                <div className="p-3 flex-1 flex items-center justify-center bg-slate-100 min-h-[220px]">
                   {previewModalItem.beforeImage ? (
                     <img
                       src={previewModalItem.beforeImage}
                       alt="Before Hazard"
-                      className="max-h-72 w-auto object-contain rounded-lg shadow-md"
+                      className="max-h-72 w-auto object-contain rounded-lg shadow-sm"
                     />
                   ) : (
-                    <div className="text-center p-6 text-slate-500 text-xs">
+                    <div className="text-center p-6 text-slate-400 text-xs">
                       <ImageIcon className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       ไม่มีรูปภาพสภาพก่อนแก้ไข
                     </div>
                   )}
                 </div>
-                <div className="p-3 bg-slate-900/90 border-t border-slate-800 text-xs text-slate-300">
-                  <p className="font-medium text-slate-400 text-[10px] uppercase">รายละเอียดสภาพอันตราย:</p>
+                <div className="p-3 bg-white border-t border-slate-200 text-xs text-slate-700">
+                  <p className="font-medium text-slate-500 text-[10px] uppercase">รายละเอียดสภาพอันตราย:</p>
                   <p className="mt-0.5">{previewModalItem.description}</p>
                 </div>
               </div>
 
               {/* AFTER */}
-              <div className="bg-slate-950 border border-emerald-500/30 rounded-xl overflow-hidden flex flex-col">
-                <div className="bg-emerald-950/60 border-b border-emerald-500/30 px-3 py-2 flex justify-between items-center">
-                  <span className="font-bold text-xs text-emerald-300 flex items-center">
+              <div className="bg-slate-50 border border-emerald-200 rounded-xl overflow-hidden flex flex-col">
+                <div className="bg-emerald-100 border-b border-emerald-200 px-3 py-2 flex justify-between items-center">
+                  <span className="font-bold text-xs text-emerald-800 flex items-center">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 mr-2"></span>
                     AFTER (สภาพหลังแก้ไข/ป้องกัน)
                   </span>
                 </div>
-                <div className="p-3 flex-1 flex items-center justify-center bg-black/40 min-h-[220px]">
+                <div className="p-3 flex-1 flex items-center justify-center bg-slate-100 min-h-[220px]">
                   {previewModalItem.afterImage ? (
                     <img
                       src={previewModalItem.afterImage}
                       alt="After Action"
-                      className="max-h-72 w-auto object-contain rounded-lg shadow-md"
+                      className="max-h-72 w-auto object-contain rounded-lg shadow-sm"
                     />
                   ) : (
-                    <div className="text-center p-6 text-slate-500 text-xs">
+                    <div className="text-center p-6 text-slate-400 text-xs">
                       <ImageIcon className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       ไม่มีรูปภาพหลังแก้ไข
                     </div>
                   )}
                 </div>
-                <div className="p-3 bg-slate-900/90 border-t border-slate-800 text-xs text-slate-300">
-                  <p className="font-medium text-slate-400 text-[10px] uppercase">มาตรการแก้ไขและป้องกัน:</p>
+                <div className="p-3 bg-white border-t border-slate-200 text-xs text-slate-700">
+                  <p className="font-medium text-slate-500 text-[10px] uppercase">มาตรการแก้ไขและป้องกัน:</p>
                   <p className="mt-0.5">{previewModalItem.correctiveAction}</p>
                 </div>
               </div>
             </div>
 
             {/* Footer information */}
-            <div className="flex flex-col sm:flex-row justify-between items-center text-xs text-slate-400 pt-3 border-t border-slate-800 gap-2">
+            <div className="flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 pt-3 border-t border-slate-200 gap-2">
               <div>
                 <span>ผู้แจ้งเหตุการณ์: </span>
-                <span className="text-slate-200 font-medium">{previewModalItem.reportedBy}</span>
+                <span className="text-slate-800 font-medium">{previewModalItem.reportedBy}</span>
               </div>
               <div className="flex items-center space-x-2">
                 <button
@@ -752,14 +759,14 @@ export const NearMissView: React.FC<NearMissViewProps> = ({
                     setPreviewModalItem(null);
                     handleOpenEdit(item);
                   }}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg transition-colors flex items-center space-x-1 cursor-pointer"
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-amber-800 border border-slate-300 rounded-lg transition-colors flex items-center space-x-1 cursor-pointer"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   <span>แก้ไขรูปภาพ/ข้อมูล</span>
                 </button>
                 <button
                   onClick={() => setPreviewModalItem(null)}
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors font-medium cursor-pointer"
+                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors font-medium cursor-pointer shadow-xs"
                 >
                   ปิดหน้าต่าง
                 </button>

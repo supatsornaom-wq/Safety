@@ -23,8 +23,10 @@ import {
 } from 'lucide-react';
 import { SafetyTrainingRecord, TrainingCategory, Trainee } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
+import { isDateMatchingSelection } from '../utils/dateUtils';
 
 interface SafetyTrainingViewProps {
+  selectedMonth?: string;
   trainings: SafetyTrainingRecord[];
   onAddTraining: (training: SafetyTrainingRecord) => void;
   onUpdateTraining: (training: SafetyTrainingRecord) => void;
@@ -32,6 +34,7 @@ interface SafetyTrainingViewProps {
 }
 
 export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
+  selectedMonth = 'ALL',
   trainings,
   onAddTraining,
   onUpdateTraining,
@@ -78,6 +81,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
   // Filtered trainings
   const filteredTrainings = trainings.filter(t => {
+    const matchesMonth = isDateMatchingSelection(t.trainingDate, undefined, selectedMonth);
     const matchesSearch =
       t.courseName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       t.trainer.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -89,24 +93,28 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
     const matchesCategory = selectedCategory === 'ALL' || t.category === selectedCategory;
     const matchesStatus = selectedStatus === 'ALL' || t.status === selectedStatus;
 
-    return matchesSearch && matchesCategory && matchesStatus;
+    return matchesMonth && matchesSearch && matchesCategory && matchesStatus;
   });
 
   // Metrics
-  const totalCourses = trainings.length;
-  const totalHours = trainings
+  const totalCourses = filteredTrainings.length;
+  const totalHours = filteredTrainings
     .filter(t => t.status === 'เสร็จสิ้น')
     .reduce((sum, t) => sum + (t.durationHours * t.actualParticipants), 0);
-  const totalTrainedPeople = trainings
+  const totalTrainedPeople = filteredTrainings
     .filter(t => t.status === 'เสร็จสิ้น')
     .reduce((sum, t) => sum + t.actualParticipants, 0);
   
-  const completedTrainings = trainings.filter(t => t.status === 'เสร็จสิ้น');
+  const completedTrainings = filteredTrainings.filter(t => t.status === 'เสร็จสิ้น');
   const avgPassRate = completedTrainings.length > 0
     ? Math.round(completedTrainings.reduce((sum, t) => sum + t.passPercentage, 0) / completedTrainings.length)
     : 100;
 
   // Handlers for Add/Edit Training Record
+  const handleDeleteCourse = (id: string) => {
+    onDeleteTraining(id);
+  };
+
   const handleOpenAdd = () => {
     setEditingItem(null);
     setCourseName('');
@@ -709,13 +717,13 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
     <div className="space-y-6">
       
       {/* Top Banner Header */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center">
-            <GraduationCap className="w-5 h-5 text-emerald-400 mr-2" />
-            6. Safety Training Records (บันทึกการฝึกอบรมความปลอดภัย)
+          <h2 className="text-lg font-bold text-slate-800 flex items-center">
+            <GraduationCap className="w-5 h-5 text-emerald-600 mr-2" />
+            5. Safety Training Records (บันทึกการฝึกอบรมความปลอดภัย)
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             บันทึกประวัติ รายชื่อพนักงานเข้าอบรมในแต่ละหัวข้อ และพิมพ์รายงาน / ส่งออก Excel & PDF
           </p>
         </div>
@@ -724,17 +732,17 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
           {/* Global Export Excel */}
           <button
             onClick={exportAllTrainingsToExcel}
-            className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-3 py-2.5 rounded-lg transition-all shadow-sm cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-emerald-700 border border-slate-200 text-xs font-semibold px-3 py-2.5 rounded-lg transition-all shadow-xs cursor-pointer"
             title="ส่งออกรายงานการฝึกอบรมทั้งหมดเป็น Excel"
           >
-            <FileSpreadsheet className="w-4 h-4" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span className="hidden sm:inline">Excel รวมทุกหลักสูตร</span>
           </button>
 
           {/* Add New Training */}
           <button
             onClick={handleOpenAdd}
-            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition-all shadow-sm cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg transition-all shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>บันทึกการฝึกอบรมใหม่</span>
@@ -744,53 +752,53 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
       {/* KPI Cards Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
           <div>
-            <p className="text-xs font-medium text-slate-400">หลักสูตรจัดอบรมรวม</p>
-            <h3 className="text-2xl font-black text-white mt-1">{totalCourses} <span className="text-xs font-normal text-slate-400">หลักสูตร</span></h3>
-            <p className="text-[11px] text-emerald-400 mt-1">เสร็จสิ้น {completedTrainings.length} หลักสูตร</p>
+            <p className="text-xs font-medium text-slate-500">หลักสูตรจัดอบรมรวม</p>
+            <h3 className="text-2xl font-black text-slate-900 mt-1">{totalCourses} <span className="text-xs font-normal text-slate-500">หลักสูตร</span></h3>
+            <p className="text-[11px] text-emerald-600 mt-1 font-medium">เสร็จสิ้น {completedTrainings.length} หลักสูตร</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+          <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600">
             <GraduationCap className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
           <div>
-            <p className="text-xs font-medium text-slate-400">ชั่วโมงอบรมสะสมรวม</p>
-            <h3 className="text-2xl font-black text-emerald-400 mt-1">{totalHours.toLocaleString()} <span className="text-xs font-normal text-slate-400">คน-ชม.</span></h3>
-            <p className="text-[11px] text-slate-400 mt-1">Man-Hours Trained</p>
+            <p className="text-xs font-medium text-slate-500">ชั่วโมงอบรมสะสมรวม</p>
+            <h3 className="text-2xl font-black text-emerald-600 mt-1">{totalHours.toLocaleString()} <span className="text-xs font-normal text-slate-500">คน-ชม.</span></h3>
+            <p className="text-[11px] text-slate-500 mt-1">Man-Hours Trained</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
             <Clock className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
           <div>
-            <p className="text-xs font-medium text-slate-400">ผู้ผ่านการอบรมรวม</p>
-            <h3 className="text-2xl font-black text-purple-400 mt-1">{totalTrainedPeople.toLocaleString()} <span className="text-xs font-normal text-slate-400">คน</span></h3>
-            <p className="text-[11px] text-purple-400/80 mt-1">ได้รับการพัฒนาทักษะ</p>
+            <p className="text-xs font-medium text-slate-500">ผู้ผ่านการอบรมรวม</p>
+            <h3 className="text-2xl font-black text-purple-600 mt-1">{totalTrainedPeople.toLocaleString()} <span className="text-xs font-normal text-slate-500">คน</span></h3>
+            <p className="text-[11px] text-purple-600 mt-1 font-medium">ได้รับการพัฒนาทักษะ</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-600">
             <Users className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
           <div>
-            <p className="text-xs font-medium text-slate-400">อัตราผ่านประสิทธิผลเฉลี่ย</p>
-            <h3 className="text-2xl font-black text-amber-400 mt-1">{avgPassRate}%</h3>
-            <p className="text-[11px] text-amber-400/80 mt-1">ประเมินหลังการอบรม</p>
+            <p className="text-xs font-medium text-slate-500">อัตราผ่านประสิทธิผลเฉลี่ย</p>
+            <h3 className="text-2xl font-black text-amber-600 mt-1">{avgPassRate}%</h3>
+            <p className="text-[11px] text-amber-600 mt-1 font-medium">ประเมินหลังการอบรม</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
             <Award className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-sm">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-xs">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -798,7 +806,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
             placeholder="ค้นหาหลักสูตร, วิทยากร, แผนก, หรือชื่อพนักงานเข้าอบรม..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-slate-800 border border-slate-700 text-white text-xs rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:border-emerald-500"
+            className="w-full bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 text-xs rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:border-emerald-500"
           />
         </div>
 
@@ -807,7 +815,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="bg-slate-50 border border-slate-200 text-xs text-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             <option value="ALL">ทุกหมวดหมู่การอบรม</option>
             <option value="กฎหมายบังคับ">กฎหมายบังคับ</option>
@@ -821,7 +829,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="bg-slate-50 border border-slate-200 text-xs text-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             <option value="ALL">ทุกสถานะ</option>
             <option value="เสร็จสิ้น">เสร็จสิ้น</option>
@@ -833,10 +841,10 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
       </div>
 
       {/* Training Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-950 text-slate-400 font-semibold border-b border-slate-800 uppercase tracking-wider text-[11px]">
+          <table className="w-full text-left text-xs text-slate-700">
+            <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase tracking-wider text-[11px]">
               <tr>
                 <th className="py-3.5 px-4">รหัส / ชื่อหลักสูตรฝึกอบรม</th>
                 <th className="py-3.5 px-3">หมวดหมู่</th>
@@ -849,42 +857,42 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
                 <th className="py-3.5 px-4 text-center">จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-slate-200">
               {filteredTrainings.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-500 italic">
+                  <td colSpan={9} className="py-8 text-center text-slate-400 italic">
                     ไม่พบข้อมูลการฝึกอบรมความปลอดภัย
                   </td>
                 </tr>
               ) : (
                 filteredTrainings.map((item) => {
-                  let statusBadge = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+                  let statusBadge = 'bg-emerald-50 text-emerald-700 border-emerald-200';
                   if (item.status === 'กำลังดำเนินการ') {
-                    statusBadge = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+                    statusBadge = 'bg-amber-50 text-amber-700 border-amber-200';
                   } else if (item.status === 'ตามแผน (Upcoming)') {
-                    statusBadge = 'bg-sky-500/20 text-sky-300 border-sky-500/30';
+                    statusBadge = 'bg-sky-50 text-sky-700 border-sky-200';
                   } else if (item.status === 'ยกเลิก') {
-                    statusBadge = 'bg-slate-700 text-slate-400 border-slate-600';
+                    statusBadge = 'bg-slate-100 text-slate-600 border-slate-200';
                   }
 
-                  let catBadge = 'bg-purple-500/20 text-purple-300 border-purple-500/30';
+                  let catBadge = 'bg-purple-50 text-purple-700 border-purple-200';
                   if (item.category === 'กฎหมายบังคับ') {
-                    catBadge = 'bg-rose-500/20 text-rose-300 border-rose-500/30';
+                    catBadge = 'bg-rose-50 text-rose-700 border-rose-200';
                   } else if (item.category === 'ทักษะความปลอดภัย') {
-                    catBadge = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+                    catBadge = 'bg-emerald-50 text-emerald-700 border-emerald-200';
                   } else if (item.category === 'ปฐมนิเทศพนักงานใหม่') {
-                    catBadge = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+                    catBadge = 'bg-amber-50 text-amber-700 border-amber-200';
                   }
 
                   const traineeCount = item.trainees ? item.trainees.length : 0;
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-800/50 transition-colors">
+                    <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-3 px-4">
-                        <span className="text-[10px] font-mono text-slate-500 block">{item.id}</span>
-                        <span className="font-semibold text-white block text-xs">{item.courseName}</span>
+                        <span className="text-[10px] font-mono text-slate-400 block">{item.id}</span>
+                        <span className="font-semibold text-slate-800 block text-xs">{item.courseName}</span>
                         {item.notes && (
-                          <span className="text-[11px] text-slate-400 block mt-0.5 truncate max-w-xs">{item.notes}</span>
+                          <span className="text-[11px] text-slate-500 block mt-0.5 truncate max-w-xs">{item.notes}</span>
                         )}
                       </td>
 
@@ -895,34 +903,34 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
                       </td>
 
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="flex items-center text-slate-200">
-                          <Calendar className="w-3.5 h-3.5 text-emerald-400 mr-1" />
+                        <div className="flex items-center text-slate-700">
+                          <Calendar className="w-3.5 h-3.5 text-emerald-600 mr-1" />
                           <span>{item.trainingDate}</span>
                         </div>
-                        <span className="text-[11px] text-slate-400 block mt-0.5">{item.durationHours} ชม.</span>
+                        <span className="text-[11px] text-slate-500 block mt-0.5">{item.durationHours} ชม.</span>
                       </td>
 
                       <td className="py-3 px-3">
-                        <span className="text-slate-200 font-medium block">{item.trainer}</span>
-                        <span className="text-[11px] text-slate-400 block">{item.location}</span>
+                        <span className="text-slate-800 font-medium block">{item.trainer}</span>
+                        <span className="text-[11px] text-slate-500 block">{item.location}</span>
                       </td>
 
                       {/* Manage Trainees Column Button */}
                       <td className="py-3 px-3 text-center">
                         <button
                           onClick={() => handleOpenTraineesModal(item)}
-                          className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/30 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                          className="inline-flex items-center space-x-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                         >
-                          <Users className="w-3.5 h-3.5 text-purple-400" />
+                          <Users className="w-3.5 h-3.5 text-purple-600" />
                           <span>{traineeCount > 0 ? `${traineeCount} คน` : `เพิ่มชื่อ`}</span>
                         </button>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-[10px] text-slate-400 block mt-0.5">
                           (เป้า {item.targetParticipants} คน)
                         </span>
                       </td>
 
                       <td className="py-3 px-3 text-center">
-                        <span className={`font-bold ${item.passPercentage >= 90 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                        <span className={`font-bold ${item.passPercentage >= 90 ? 'text-emerald-600' : 'text-amber-600'}`}>
                           {item.passPercentage}%
                         </span>
                       </td>
@@ -938,7 +946,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
                         <div className="flex items-center justify-center space-x-1.5">
                           <button
                             onClick={() => printCoursePDF(item)}
-                            className="inline-flex items-center space-x-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 px-2 py-1 rounded text-[11px] transition-colors cursor-pointer"
+                            className="inline-flex items-center space-x-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-2 py-1 rounded text-[11px] transition-colors cursor-pointer"
                             title="พิมพ์ใบลงชื่อ / บันทึกเป็น PDF"
                           >
                             <Printer className="w-3.5 h-3.5" />
@@ -947,7 +955,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
                           <button
                             onClick={() => exportCourseToExcel(item)}
-                            className="inline-flex items-center space-x-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 px-2 py-1 rounded text-[11px] transition-colors cursor-pointer"
+                            className="inline-flex items-center space-x-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded text-[11px] transition-colors cursor-pointer"
                             title="ส่งออกรายชื่อเข้า Excel"
                           >
                             <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -960,14 +968,14 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
                         <div className="flex items-center justify-center space-x-1.5">
                           <button
                             onClick={() => handleOpenEdit(item)}
-                            className="p-1.5 hover:bg-slate-700 text-slate-400 hover:text-white rounded transition-colors"
+                            className="p-1.5 hover:bg-slate-100 text-slate-500 hover:text-slate-800 rounded transition-colors"
                             title="แก้ไขรายละเอียด"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => onDeleteTraining(item.id)}
-                            className="p-1.5 hover:bg-rose-950/80 text-slate-400 hover:text-rose-400 rounded transition-colors"
+                            onClick={() => handleDeleteCourse(item.id)}
+                            className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
                             title="ลบหลักสูตร"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -985,35 +993,35 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
       {/* MODAL 1: Trainees Management (เพิ่ม/จัดการ รายชื่อพนักงานเข้าอบรม) */}
       {traineeModalItem && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full p-6 shadow-2xl relative my-6">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full p-6 shadow-xl relative my-6">
             <button
               onClick={() => setTraineeModalItem(null)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-start justify-between border-b border-slate-800 pb-4 mb-4 pr-8">
+            <div className="flex items-start justify-between border-b border-slate-200 pb-4 mb-4 pr-8">
               <div>
-                <span className="text-xs font-mono text-emerald-400">{traineeModalItem.id}</span>
-                <h3 className="text-base font-bold text-white mt-0.5">{traineeModalItem.courseName}</h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  วิทยากร: <span className="text-slate-200">{traineeModalItem.trainer}</span> | วันที่: <span className="text-slate-200">{traineeModalItem.trainingDate}</span>
+                <span className="text-xs font-mono text-emerald-600 font-bold">{traineeModalItem.id}</span>
+                <h3 className="text-base font-bold text-slate-800 mt-0.5">{traineeModalItem.courseName}</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  วิทยากร: <span className="text-slate-800 font-medium">{traineeModalItem.trainer}</span> | วันที่: <span className="text-slate-800 font-medium">{traineeModalItem.trainingDate}</span>
                 </p>
               </div>
 
               <div className="flex items-center space-x-2 shrink-0">
                 <button
                   onClick={() => printCoursePDF(traineeModalItem)}
-                  className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 text-xs px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                  className="inline-flex items-center space-x-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>ปริ้น / PDF</span>
                 </button>
                 <button
                   onClick={() => exportCourseToExcel(traineeModalItem)}
-                  className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                  className="inline-flex items-center space-x-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   <span>Excel</span>
@@ -1022,15 +1030,15 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
             </div>
 
             {/* Add Employee Form / Batch toggle */}
-            <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 mb-5">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-5">
               <div className="flex items-center justify-between mb-3">
-                <h4 className="text-xs font-bold text-emerald-400 flex items-center">
-                  <UserPlus className="w-4 h-4 mr-1.5" />
+                <h4 className="text-xs font-bold text-emerald-700 flex items-center">
+                  <UserPlus className="w-4 h-4 mr-1.5 text-emerald-600" />
                   เพิ่มรายชื่อพนักงานเข้าร่วมการอบรม
                 </h4>
                 <button
                   onClick={() => setShowBatchAdd(!showBatchAdd)}
-                  className="text-[11px] text-purple-400 hover:underline cursor-pointer"
+                  className="text-[11px] text-purple-700 hover:underline cursor-pointer font-medium"
                 >
                   {showBatchAdd ? '← สลับเป็นฟอร์มเดี่ยว' : '+ วางแบบหลายคนพร้อมกัน (Batch Add)'}
                 </button>
@@ -1038,21 +1046,21 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
               {showBatchAdd ? (
                 <div className="space-y-3">
-                  <p className="text-[11px] text-slate-400">
-                    วางรายชื่อพนักงาน (บรรทัดละ 1 คน หรือคั่นด้วยเครื่องหมายจุลภาค เช่น <span className="text-emerald-300 font-mono">EMP-001, นายสมชาย ใจดี, ฝ่ายผลิต</span>)
+                  <p className="text-[11px] text-slate-500">
+                    วางรายชื่อพนักงาน (บรรทัดละ 1 คน หรือคั่นด้วยเครื่องหมายจุลภาค เช่น <span className="text-emerald-700 font-mono font-medium">EMP-001, นายสมชาย ใจดี, ฝ่ายผลิต</span>)
                   </p>
                   <textarea
                     rows={4}
                     placeholder={`EMP-001, นายสมชาย ใจดี, ฝ่ายผลิต\nEMP-002, นางสาวใจดี รักษ์ไทย, ฝ่ายคุณภาพ\nนายวิชัย มั่นคง`}
                     value={batchNamesText}
                     onChange={(e) => setBatchNamesText(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                   <div className="flex justify-end">
                     <button
                       type="button"
                       onClick={handleBatchAddTrainees}
-                      className="bg-purple-600 hover:bg-purple-500 text-white text-xs px-4 py-2 rounded-lg font-semibold cursor-pointer"
+                      className="bg-purple-600 hover:bg-purple-700 text-white text-xs px-4 py-2 rounded-lg font-semibold cursor-pointer shadow-xs"
                     >
                       เพิ่มรายชื่อทั้งหมด
                     </button>
@@ -1061,55 +1069,55 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
               ) : (
                 <form onSubmit={handleAddSingleTrainee} className="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs">
                   <div className="sm:col-span-1">
-                    <label className="block text-[11px] text-slate-400 mb-1">รหัสพนักงาน</label>
+                    <label className="block text-[11px] text-slate-500 mb-1">รหัสพนักงาน</label>
                     <input
                       type="text"
                       placeholder="EMP-001"
                       value={newEmpId}
                       onChange={(e) => setNewEmpId(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-white border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] text-slate-400 mb-1">ชื่อ - นามสกุล *</label>
+                    <label className="block text-[11px] text-slate-500 mb-1">ชื่อ - นามสกุล *</label>
                     <input
                       type="text"
                       required
                       placeholder="นายสมชาย ใจดี"
                       value={newName}
                       onChange={(e) => setNewName(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-white border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div className="sm:col-span-1">
-                    <label className="block text-[11px] text-slate-400 mb-1">แผนก</label>
+                    <label className="block text-[11px] text-slate-500 mb-1">แผนก</label>
                     <input
                       type="text"
                       placeholder="ฝ่ายผลิต"
                       value={newDept}
                       onChange={(e) => setNewDept(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-white border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div className="sm:col-span-1">
-                    <label className="block text-[11px] text-slate-400 mb-1">คะแนน (%)</label>
+                    <label className="block text-[11px] text-slate-500 mb-1">คะแนน (%)</label>
                     <input
                       type="number"
                       min={0}
                       max={100}
                       value={newScore}
                       onChange={(e) => setNewScore(Number(e.target.value))}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-white border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div className="sm:col-span-1 flex items-end">
                     <button
                       type="submit"
-                      className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 rounded-lg transition-colors cursor-pointer"
+                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-lg transition-colors cursor-pointer shadow-xs"
                     >
                       + เพิ่ม
                     </button>
@@ -1120,39 +1128,39 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
             {/* List of Registered Trainees */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-300 font-semibold mb-2">
+              <div className="flex items-center justify-between text-xs text-slate-700 font-semibold mb-2">
                 <span>รายชื่อพนักงานที่ลงทะเบียนแล้ว ({traineeModalItem.trainees?.length || 0} คน)</span>
-                <span className="text-[11px] text-emerald-400">
+                <span className="text-[11px] text-emerald-600 font-bold">
                   ผ่านการประเมิน {traineeModalItem.trainees?.filter(t => t.passed).length || 0} คน ({traineeModalItem.passPercentage}%)
                 </span>
               </div>
 
-              <div className="max-h-64 overflow-y-auto border border-slate-800 rounded-xl divide-y divide-slate-800/80 bg-slate-950/40">
+              <div className="max-h-64 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white">
                 {(!traineeModalItem.trainees || traineeModalItem.trainees.length === 0) ? (
-                  <div className="py-8 text-center text-slate-500 text-xs italic">
+                  <div className="py-8 text-center text-slate-400 text-xs italic">
                     ยังไม่มีรายชื่อพนักงานในหลักสูตรนี้ กรุณาเพิ่มรายชื่อพนักงานด้านบน
                   </div>
                 ) : (
                   traineeModalItem.trainees.map((t, index) => (
-                    <div key={t.id} className="p-3 flex items-center justify-between hover:bg-slate-800/40 transition-colors text-xs">
+                    <div key={t.id} className="p-3 flex items-center justify-between hover:bg-slate-50 transition-colors text-xs">
                       <div className="flex items-center space-x-3">
-                        <span className="text-[10px] font-mono text-slate-500 w-5 text-right">{index + 1}.</span>
+                        <span className="text-[10px] font-mono text-slate-400 w-5 text-right">{index + 1}.</span>
                         <div>
                           <div className="flex items-center space-x-2">
-                            <span className="font-semibold text-white">{t.name}</span>
-                            <span className="text-[10px] font-mono bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">{t.employeeId}</span>
+                            <span className="font-semibold text-slate-800">{t.name}</span>
+                            <span className="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200">{t.employeeId}</span>
                           </div>
-                          <span className="text-[11px] text-slate-400">{t.department} • {t.position || 'พนักงาน'}</span>
+                          <span className="text-[11px] text-slate-500">{t.department} • {t.position || 'พนักงาน'}</span>
                         </div>
                       </div>
 
                       <div className="flex items-center space-x-3">
-                        <span className="text-xs font-semibold text-slate-300">{t.score ?? '-'}%</span>
+                        <span className="text-xs font-semibold text-slate-700">{t.score ?? '-'}%</span>
                         
                         <button
                           onClick={() => handleTogglePassed(t.id)}
                           className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
-                            t.passed ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                            t.passed ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
                           }`}
                         >
                           {t.passed ? 'ผ่าน' : 'ไม่ผ่าน'}
@@ -1160,7 +1168,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
                         <button
                           onClick={() => setEditingTrainee({ ...t })}
-                          className="text-slate-500 hover:text-amber-400 p-1 rounded hover:bg-amber-950/50 transition-colors cursor-pointer"
+                          className="text-slate-400 hover:text-amber-600 p-1 rounded hover:bg-amber-50 transition-colors cursor-pointer"
                           title="แก้ไขข้อมูลพนักงาน"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -1168,7 +1176,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
                         <button
                           onClick={() => handleDeleteTrainee(t.id)}
-                          className="text-slate-500 hover:text-rose-400 p-1 rounded hover:bg-rose-950/50 transition-colors cursor-pointer"
+                          className="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition-colors cursor-pointer"
                           title="ลบ"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1182,16 +1190,16 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
             {/* Edit Trainee Sub-Modal */}
             {editingTrainee && (
-              <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-slate-900 border border-slate-700 rounded-xl p-5 max-w-md w-full shadow-2xl text-slate-200">
-                  <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-800">
-                    <h4 className="text-sm font-bold text-white flex items-center">
-                      <Pencil className="w-4 h-4 text-amber-400 mr-2" />
+              <div className="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+                <div className="bg-white border border-slate-200 rounded-xl p-5 max-w-md w-full shadow-xl text-slate-800">
+                  <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-200">
+                    <h4 className="text-sm font-bold text-slate-800 flex items-center">
+                      <Pencil className="w-4 h-4 text-amber-600 mr-2" />
                       แก้ไขข้อมูลพนักงาน
                     </h4>
                     <button
                       onClick={() => setEditingTrainee(null)}
-                      className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+                      className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1199,67 +1207,67 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
                   <form onSubmit={handleSaveEditedTrainee} className="space-y-3 text-xs">
                     <div>
-                      <label className="block text-slate-400 font-medium mb-1">รหัสพนักงาน</label>
+                      <label className="block text-slate-600 font-medium mb-1">รหัสพนักงาน</label>
                       <input
                         type="text"
                         value={editingTrainee.employeeId}
                         onChange={(e) => setEditingTrainee({ ...editingTrainee, employeeId: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-indigo-500"
                         required
                       />
                     </div>
 
                     <div>
-                      <label className="block text-slate-400 font-medium mb-1">ชื่อ-นามสกุล</label>
+                      <label className="block text-slate-600 font-medium mb-1">ชื่อ-นามสกุล</label>
                       <input
                         type="text"
                         value={editingTrainee.name}
                         onChange={(e) => setEditingTrainee({ ...editingTrainee, name: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-indigo-500"
                         required
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-slate-400 font-medium mb-1">แผนก</label>
+                        <label className="block text-slate-600 font-medium mb-1">แผนก</label>
                         <input
                           type="text"
                           value={editingTrainee.department}
                           onChange={(e) => setEditingTrainee({ ...editingTrainee, department: e.target.value })}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-indigo-500"
                           required
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-400 font-medium mb-1">ตำแหน่ง</label>
+                        <label className="block text-slate-600 font-medium mb-1">ตำแหน่ง</label>
                         <input
                           type="text"
                           value={editingTrainee.position || ''}
                           onChange={(e) => setEditingTrainee({ ...editingTrainee, position: e.target.value })}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-indigo-500"
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-slate-400 font-medium mb-1">คะแนน (%)</label>
+                        <label className="block text-slate-600 font-medium mb-1">คะแนน (%)</label>
                         <input
                           type="number"
                           min="0"
                           max="100"
                           value={editingTrainee.score ?? 0}
                           onChange={(e) => setEditingTrainee({ ...editingTrainee, score: Number(e.target.value) })}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-indigo-500"
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-400 font-medium mb-1">ผลประเมิน</label>
+                        <label className="block text-slate-600 font-medium mb-1">ผลประเมิน</label>
                         <select
                           value={editingTrainee.passed ? 'passed' : 'failed'}
                           onChange={(e) => setEditingTrainee({ ...editingTrainee, passed: e.target.value === 'passed' })}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-indigo-500"
                         >
                           <option value="passed">ผ่าน</option>
                           <option value="failed">ไม่ผ่าน</option>
@@ -1271,13 +1279,13 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingTrainee(null)}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer"
+                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
                       >
                         ยกเลิก
                       </button>
                       <button
                         type="submit"
-                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-lg transition-colors cursor-pointer"
+                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition-colors cursor-pointer shadow-xs"
                       >
                         บันทึกการแก้ไข
                       </button>
@@ -1287,13 +1295,13 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
               </div>
             )}
 
-            <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-between">
-              <span className="text-[11px] text-slate-400">
+            <div className="mt-5 pt-3 border-t border-slate-200 flex items-center justify-between">
+              <span className="text-[11px] text-slate-500">
                 ระบบจะอัปเดตจำนวนผู้เข้าอบรมและอัตราการผ่านให้อัตโนมัติ
               </span>
               <button
                 onClick={() => setTraineeModalItem(null)}
-                className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-lg transition-colors cursor-pointer"
+                className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition-colors cursor-pointer border border-slate-200"
               >
                 ปิดหน้าต่าง
               </button>
@@ -1304,40 +1312,40 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
       {/* MODAL 2: Add / Edit Course Record */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative my-8">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 shadow-xl relative my-8">
             <button
               onClick={() => setIsModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-bold text-white flex items-center mb-4 pb-3 border-b border-slate-800">
-              <GraduationCap className="w-5 h-5 text-emerald-400 mr-2" />
+            <h3 className="text-base font-bold text-slate-800 flex items-center mb-4 pb-3 border-b border-slate-200">
+              <GraduationCap className="w-5 h-5 text-emerald-600 mr-2" />
               {editingItem ? 'แก้ไขบันทึกการฝึกอบรมความปลอดภัย' : 'เพิ่มบันทึกการฝึกอบรมความปลอดภัยใหม่'}
             </h3>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">ชื่อหลักสูตรอบรม *</label>
+                <label className="block text-slate-700 font-medium mb-1">ชื่อหลักสูตรอบรม *</label>
                 <input
                   type="text"
                   required
                   placeholder="เช่น การปฐมพยาบาลเบื้องต้นและ CPR, การดับเพลิงขั้นต้น"
                   value={courseName}
                   onChange={(e) => setCourseName(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">หมวดหมู่การอบรม *</label>
+                  <label className="block text-slate-700 font-medium mb-1">หมวดหมู่การอบรม *</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as TrainingCategory)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="กฎหมายบังคับ">กฎหมายบังคับ</option>
                     <option value="ทักษะความปลอดภัย">ทักษะความปลอดภัย</option>
@@ -1348,36 +1356,36 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">วันที่จัดฝึกอบรม *</label>
+                  <label className="block text-slate-700 font-medium mb-1">วันที่จัดฝึกอบรม *</label>
                   <input
                     type="date"
                     required
                     value={trainingDate}
                     onChange={(e) => setTrainingDate(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ระยะเวลาอบรม (ชั่วโมง/หลักสูตร) *</label>
+                  <label className="block text-slate-700 font-medium mb-1">ระยะเวลาอบรม (ชั่วโมง/หลักสูตร) *</label>
                   <input
                     type="number"
                     min={1}
                     required
                     value={durationHours}
                     onChange={(e) => setDurationHours(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">สถานะการจัดอบรม *</label>
+                  <label className="block text-slate-700 font-medium mb-1">สถานะการจัดอบรม *</label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as any)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="เสร็จสิ้น">เสร็จสิ้น</option>
                     <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
@@ -1389,104 +1397,104 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">วิทยากร / สถาบันฝึกอบรม *</label>
+                  <label className="block text-slate-700 font-medium mb-1">วิทยากร / สถาบันฝึกอบรม *</label>
                   <input
                     type="text"
                     required
                     placeholder="เช่น เจ้าหน้าที่ จป.วิชาชีพ, สถานีดับเพลิง"
                     value={trainer}
                     onChange={(e) => setTrainer(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">สถานที่จัดอบรม *</label>
+                  <label className="block text-slate-700 font-medium mb-1">สถานที่จัดอบรม *</label>
                   <input
                     type="text"
                     required
                     placeholder="เช่น ห้องประชุมใหญ่ ชั้น 3, ลานอเนกประสงค์"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">แผนก / กลุ่มเป้าหมายผู้เข้าร่วม *</label>
+                <label className="block text-slate-700 font-medium mb-1">แผนก / กลุ่มเป้าหมายผู้เข้าร่วม *</label>
                 <input
                   type="text"
                   required
                   placeholder="เช่น ฝ่ายผลิต, ฝ่ายซ่อมบำรุง, พนักงานใหม่ทุกคน"
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+              <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div>
-                  <label className="block text-slate-400 font-medium mb-1">เป้าหมาย (คน)</label>
+                  <label className="block text-slate-600 font-medium mb-1">เป้าหมาย (คน)</label>
                   <input
                     type="number"
                     min={0}
                     value={targetParticipants}
                     onChange={(e) => setTargetParticipants(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-400 font-medium mb-1">เข้าจริง (คน)</label>
+                  <label className="block text-slate-600 font-medium mb-1">เข้าจริง (คน)</label>
                   <input
                     type="number"
                     min={0}
                     value={currentTrainees.length > 0 ? currentTrainees.length : actualParticipants}
                     onChange={(e) => setActualParticipants(Number(e.target.value))}
                     disabled={currentTrainees.length > 0}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500 disabled:opacity-70"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500 disabled:opacity-70"
                   />
                   {currentTrainees.length > 0 && (
-                    <span className="text-[10px] text-purple-400 block mt-0.5">* คำนวณจากรายชื่อที่แนบ</span>
+                    <span className="text-[10px] text-purple-600 block mt-0.5 font-medium">* คำนวณจากรายชื่อที่แนบ</span>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-slate-400 font-medium mb-1">ผ่านทดสอบ (%)</label>
+                  <label className="block text-slate-600 font-medium mb-1">ผ่านทดสอบ (%)</label>
                   <input
                     type="number"
                     min={0}
                     max={100}
                     value={passPercentage}
                     onChange={(e) => setPassPercentage(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-emerald-400 font-bold focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-emerald-600 font-bold focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">หมายเหตุ / รายละเอียดเพิ่มเติม</label>
+                <label className="block text-slate-700 font-medium mb-1">หมายเหตุ / รายละเอียดเพิ่มเติม</label>
                 <textarea
                   rows={2}
                   placeholder="รายละเอียดเพิ่มเติม ผลประเมิน หรือรหัสวุฒิบัตร..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
-              <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer border border-slate-200"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition-colors shadow-sm cursor-pointer"
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-colors shadow-xs cursor-pointer"
                 >
                   {editingItem ? 'บันทึกการแก้ไข' : 'บันทึกหลักสูตร'}
                 </button>

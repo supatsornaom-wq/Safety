@@ -16,8 +16,10 @@ import {
 } from 'lucide-react';
 import { WorkPermit, WorkPermitType } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
+import { isDateMatchingSelection } from '../utils/dateUtils';
 
 interface WorkPermitViewProps {
+  selectedMonth?: string;
   workPermits: WorkPermit[];
   onAddPermit: (newPermit: WorkPermit) => void;
   onUpdatePermit?: (updatedPermit: WorkPermit) => void;
@@ -26,6 +28,7 @@ interface WorkPermitViewProps {
 }
 
 export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
+  selectedMonth = 'ALL',
   workPermits,
   onAddPermit,
   onUpdatePermit,
@@ -46,13 +49,17 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
   const [approver, setApprover] = useState('จป.วิชาชีพ');
   const [status, setStatus] = useState<'อนุมัติ/กำลังทำงาน' | 'รออนุมัติ' | 'ปิดใบงานสำเร็จ'>('อนุมัติ/กำลังทำงาน');
 
-  const filteredPermits = workPermits.filter(p =>
-    p.permitNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.permitType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.contractorOrApplicant.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredPermits = workPermits.filter(p => {
+    const matchMonth = isDateMatchingSelection(p.startDate, undefined, selectedMonth);
+    const searchLower = searchTerm.toLowerCase();
+    const matchSearch = 
+      p.permitNo.toLowerCase().includes(searchLower) ||
+      p.permitType.toLowerCase().includes(searchLower) ||
+      p.location.toLowerCase().includes(searchLower) ||
+      p.department.toLowerCase().includes(searchLower) ||
+      p.contractorOrApplicant.toLowerCase().includes(searchLower);
+    return matchMonth && matchSearch;
+  });
 
   const handleOpenAdd = () => {
     setEditingItem(null);
@@ -185,14 +192,14 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
     switch (st) {
       case 'อนุมัติ/กำลังทำงาน':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
             <CheckCircle2 className="w-3 h-3 mr-1" />
             อนุมัติ/กำลังทำงาน
           </span>
         );
       case 'รออนุมัติ':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
             <Clock className="w-3 h-3 mr-1" />
             รออนุมัติ
           </span>
@@ -200,7 +207,7 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
       case 'ปิดใบงานสำเร็จ':
       default:
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
             ปิดใบงานแล้ว
           </span>
         );
@@ -211,13 +218,13 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
     <div className="space-y-6">
       
       {/* Header Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center">
-            <FileCheck2 className="w-5 h-5 text-emerald-400 mr-2" />
+          <h2 className="text-lg font-bold text-slate-900 flex items-center">
+            <FileCheck2 className="w-5 h-5 text-emerald-600 mr-2" />
             4. Work Permit System (ระบบขออนุญาตทำงานเสี่ยงภัย E-Permit)
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             อนุมัติและควบคุมงานเสี่ยงสูง (Hot Work, Height, Confined Space, Electrical, Chemical)
           </p>
         </div>
@@ -225,16 +232,16 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
           <button
             onClick={handleExportExcel}
-            className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-emerald-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
             title="ส่งออกรายงานใบอนุญาตทำงานเสี่ยงภัยเป็นไฟล์ Excel"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>ส่งออก Excel</span>
           </button>
 
           <button
             onClick={handleOpenAdd}
-            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>ออกใบ Work Permit ใหม่</span>
@@ -243,8 +250,8 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
       </div>
 
       {/* Permits Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div className="p-4 border-b border-slate-800 flex justify-between items-center">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div className="p-4 border-b border-slate-200 flex justify-between items-center">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -252,15 +259,15 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
               placeholder="ค้นหาเลขที่ใบงาน, ประเภทงาน หรือผู้ปฏิบัติ..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+              className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
             />
           </div>
-          <span className="text-xs text-slate-400">ทั้งหมด {filteredPermits.length} ใบงาน</span>
+          <span className="text-xs text-slate-500">ทั้งหมด {filteredPermits.length} ใบงาน</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-slate-300">
-            <thead className="bg-slate-800/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
+          <table className="w-full text-xs text-left text-slate-700">
+            <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-4">เลขที่ใบงาน / ประเภท</th>
                 <th className="py-3 px-3">สถานที่ปฏิบัติงาน</th>
@@ -271,30 +278,30 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
                 <th className="py-3 px-3 text-center">การจัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-slate-200">
               {filteredPermits.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-800/50 transition-colors">
-                  <td className="py-3 px-4 font-mono font-medium text-white">
-                    <span className="text-emerald-400 font-bold block">{item.permitNo}</span>
-                    <span className="text-[10px] text-slate-300 font-sans font-medium">{item.permitType}</span>
+                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3 px-4 font-mono font-medium text-slate-900">
+                    <span className="text-emerald-700 font-bold block">{item.permitNo}</span>
+                    <span className="text-[10px] text-slate-600 font-sans font-medium">{item.permitType}</span>
                   </td>
 
-                  <td className="py-3 px-3 text-slate-200 font-medium">
+                  <td className="py-3 px-3 text-slate-800 font-medium">
                     {item.location}
                   </td>
 
-                  <td className="py-3 px-3 text-slate-300">
+                  <td className="py-3 px-3 text-slate-700">
                     {item.department}
                   </td>
 
-                  <td className="py-3 px-3 text-slate-200">
+                  <td className="py-3 px-3 text-slate-800">
                     <div className="font-medium">{item.contractorOrApplicant}</div>
-                    <div className="text-[10px] text-slate-400">ผู้อนุมัติ: {item.approver}</div>
+                    <div className="text-[10px] text-slate-500">ผู้อนุมัติ: {item.approver}</div>
                   </td>
 
-                  <td className="py-3 px-3 text-slate-300 font-mono text-[11px]">
+                  <td className="py-3 px-3 text-slate-700 font-mono text-[11px]">
                     <div>เริ่ม: {item.startDate}</div>
-                    <div className="text-slate-400">จบ: {item.endDate}</div>
+                    <div className="text-slate-500">จบ: {item.endDate}</div>
                   </td>
 
                   <td className="py-3 px-3 text-center">
@@ -306,7 +313,7 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
                       {item.status === 'อนุมัติ/กำลังทำงาน' && (
                         <button
                           onClick={() => onUpdateStatus(item.id, 'ปิดใบงานสำเร็จ')}
-                          className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] rounded border border-slate-700 cursor-pointer"
+                          className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] rounded border border-slate-300 cursor-pointer"
                         >
                           ปิดใบงาน
                         </button>
@@ -322,14 +329,14 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
                       <button
                         onClick={() => handleOpenEdit(item)}
                         title="แก้ไขใบอนุญาต"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-amber-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDelete(item.id)}
                         title="ลบใบอนุญาต"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-rose-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -344,20 +351,20 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-lg w-full p-6 shadow-xl text-slate-200">
-            <h3 className="text-lg font-bold text-white mb-4 flex items-center">
-              <FileCheck2 className="w-5 h-5 text-emerald-400 mr-2" />
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-2xl text-slate-800">
+            <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
+              <FileCheck2 className="w-5 h-5 text-emerald-600 mr-2" />
               {editingItem ? 'แก้ไขใบอนุญาตทำงานเสี่ยงภัย' : 'ออกใบอนุญาตทำงานเสี่ยงภัย (E-Work Permit)'}
             </h3>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">ประเภทงานความเสี่ยงสูง *</label>
+                <label className="block text-slate-700 font-medium mb-1">ประเภทงานความเสี่ยงสูง *</label>
                 <select
                   value={permitType}
                   onChange={(e) => setPermitType(e.target.value as WorkPermitType)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                 >
                   <option value="งานที่เกิดความร้อนหรือประกายไฟ (Hot Work)">งานที่เกิดความร้อนหรือประกายไฟ (Hot Work)</option>
                   <option value="งานในที่อับอากาศ (Confined Space)">งานในที่อับอากาศ (Confined Space)</option>
@@ -369,83 +376,83 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">สถานที่ปฏิบัติงานละเอียด *</label>
+                <label className="block text-slate-700 font-medium mb-1">สถานที่ปฏิบัติงานรายละเอียด *</label>
                 <input
                   type="text"
                   required
                   placeholder="เช่น ถังเก็บ T-101 อาคาร B"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">สังกัด / ชื่อผู้รับเหมา</label>
+                  <label className="block text-slate-700 font-medium mb-1">สังกัด / ชื่อผู้รับเหมา</label>
                   <input
                     type="text"
                     placeholder="เช่น บจก. ปลอดภัยการช่าง"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ชื่อผู้ขออนุญาต / หัวหน้างาน *</label>
+                  <label className="block text-slate-700 font-medium mb-1">ชื่อผู้ขออนุญาต / หัวหน้างาน *</label>
                   <input
                     type="text"
                     required
                     placeholder="เช่น นายวิสิทธิ์ ช่างเชื่อม"
                     value={applicant}
                     onChange={(e) => setApplicant(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">วัน-เวลาเริ่มงาน</label>
+                  <label className="block text-slate-700 font-medium mb-1">วัน-เวลาเริ่มงาน</label>
                   <input
                     type="text"
                     placeholder="2026-07-22 08:30"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">วัน-เวลาสิ้นสุดงาน</label>
+                  <label className="block text-slate-700 font-medium mb-1">วัน-เวลาสิ้นสุดงาน</label>
                   <input
                     type="text"
                     placeholder="2026-07-22 17:00"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ผู้อนุมัติอนุญาต (Safety Approver)</label>
+                  <label className="block text-slate-700 font-medium mb-1">ผู้อนุมัติอนุญาต (Safety Approver)</label>
                   <input
                     type="text"
                     value={approver}
                     onChange={(e) => setApprover(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">สถานะใบอนุญาต</label>
+                  <label className="block text-slate-700 font-medium mb-1">สถานะใบอนุญาต</label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as any)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="อนุมัติ/กำลังทำงาน">อนุมัติ/กำลังทำงาน</option>
                     <option value="รออนุมัติ">รออนุมัติ</option>
@@ -454,17 +461,17 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-800">
+              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold shadow-xs"
                 >
                   {editingItem ? 'บันทึกการแก้ไข' : 'ออกใบ Work Permit'}
                 </button>

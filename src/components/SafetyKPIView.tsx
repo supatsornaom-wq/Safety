@@ -15,8 +15,10 @@ import {
 } from 'lucide-react';
 import { SafetyKPI } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
+import { isDateMatchingSelection } from '../utils/dateUtils';
 
 interface SafetyKPIViewProps {
+  selectedMonth?: string;
   kpis: SafetyKPI[];
   onAddKPI: (newKPI: SafetyKPI) => void;
   onUpdateKPI: (updatedKPI: SafetyKPI) => void;
@@ -24,6 +26,7 @@ interface SafetyKPIViewProps {
 }
 
 export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
+  selectedMonth = 'ALL',
   kpis,
   onAddKPI,
   onUpdateKPI,
@@ -41,12 +44,15 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
   const [inspectionScoreAvg, setInspectionScoreAvg] = useState(95);
   const [trainingHoursActual, setTrainingHoursActual] = useState(45);
 
-  // Calculate Cumulative Metrics
-  const totalSafeHours = kpis.reduce((sum, k) => sum + k.safeManHours, 0);
-  const totalLTI = kpis.reduce((sum, k) => sum + k.actualLTI, 0);
-  const totalNLTI = kpis.reduce((sum, k) => sum + k.actualNLTI, 0);
-  const totalTrainingActual = kpis.reduce((sum, k) => sum + k.trainingHoursActual, 0);
-  const totalTrainingTarget = kpis.reduce((sum, k) => sum + k.trainingHoursTarget, 0);
+  // Filter KPIs
+  const filteredKPIs = kpis.filter(k => isDateMatchingSelection(undefined, k.month, selectedMonth));
+
+  // Calculate Cumulative Metrics based on filtered KPIs
+  const totalSafeHours = filteredKPIs.reduce((sum, k) => sum + k.safeManHours, 0);
+  const totalLTI = filteredKPIs.reduce((sum, k) => sum + k.actualLTI, 0);
+  const totalNLTI = filteredKPIs.reduce((sum, k) => sum + k.actualNLTI, 0);
+  const totalTrainingActual = filteredKPIs.reduce((sum, k) => sum + k.trainingHoursActual, 0);
+  const totalTrainingTarget = filteredKPIs.reduce((sum, k) => sum + k.trainingHoursTarget, 0);
 
   // IFR & ISR Formula Calculations (Per 1,000,000 man hours)
   const ifrRate = totalSafeHours > 0 ? ((totalLTI / totalSafeHours) * 1000000).toFixed(2) : '0.00';
@@ -165,13 +171,13 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
     <div className="space-y-6">
       
       {/* Header Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center">
-            <TrendingUp className="w-5 h-5 text-emerald-400 mr-2" />
+          <h2 className="text-lg font-bold text-slate-900 flex items-center">
+            <TrendingUp className="w-5 h-5 text-emerald-600 mr-2" />
             5. Safety KPI & Statistics (ดัชนีวัดผลงานความปลอดภัยและสถิติ)
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             สรุปดัชนีชี้วัดความปลอดภัย อัตราความถี่การเกิดอุบัติเหตุ (IFR) และชั่วโมงการฝึกอบรม
           </p>
         </div>
@@ -179,16 +185,16 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
           <button
             onClick={handleExportExcel}
-            className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-emerald-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
             title="ส่งออกรายงาน Safety KPI เป็นไฟล์ Excel"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>ส่งออก Excel</span>
           </button>
 
           <button
             onClick={handleOpenAdd}
-            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>บันทึก KPI ประจำเดือน</span>
@@ -199,63 +205,63 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
       {/* KPI Highlight Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+        <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400 font-medium">ชั่วโมงทำงานปลอดภัยรวม</span>
-            <Award className="w-5 h-5 text-emerald-400" />
+            <span className="text-xs text-slate-500 font-medium">ชั่วโมงทำงานปลอดภัยรวม</span>
+            <Award className="w-5 h-5 text-emerald-600" />
           </div>
-          <h3 className="text-2xl font-black text-emerald-400 mt-2">
-            {totalSafeHours.toLocaleString()} <span className="text-xs font-normal text-slate-400">ชม.</span>
+          <h3 className="text-2xl font-black text-emerald-600 mt-2">
+            {totalSafeHours.toLocaleString()} <span className="text-xs font-normal text-slate-500">ชม.</span>
           </h3>
-          <p className="text-[11px] text-slate-400 mt-1">เป้าหมายปี 2026: 1,000,000 ชม.</p>
+          <p className="text-[11px] text-slate-500 mt-1">เป้าหมายปี 2026: 1,000,000 ชม.</p>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+        <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400 font-medium">อัตราความถี่อุบัติเหตุ (IFR)</span>
-            <BarChart2 className="w-5 h-5 text-amber-400" />
+            <span className="text-xs text-slate-500 font-medium">อัตราความถี่อุบัติเหตุ (IFR)</span>
+            <BarChart2 className="w-5 h-5 text-amber-600" />
           </div>
-          <h3 className="text-2xl font-black text-amber-400 mt-2">
-            {ifrRate} <span className="text-xs font-normal text-slate-400">/ล้าน ชม.</span>
+          <h3 className="text-2xl font-black text-amber-600 mt-2">
+            {ifrRate} <span className="text-xs font-normal text-slate-500">/ล้าน ชม.</span>
           </h3>
-          <p className="text-[11px] text-slate-400 mt-1">Injury Frequency Rate</p>
+          <p className="text-[11px] text-slate-500 mt-1">Injury Frequency Rate</p>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+        <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400 font-medium">ชั่วโมงการฝึกอบรมความปลอดภัย</span>
-            <BookOpen className="w-5 h-5 text-sky-400" />
+            <span className="text-xs text-slate-500 font-medium">ชั่วโมงการฝึกอบรมความปลอดภัย</span>
+            <BookOpen className="w-5 h-5 text-sky-600" />
           </div>
-          <h3 className="text-2xl font-black text-sky-400 mt-2">
-            {totalTrainingActual} <span className="text-xs font-normal text-slate-400">ชม.</span>
+          <h3 className="text-2xl font-black text-sky-600 mt-2">
+            {totalTrainingActual} <span className="text-xs font-normal text-slate-500">ชม.</span>
           </h3>
-          <p className="text-[11px] text-emerald-400 mt-1">
+          <p className="text-[11px] text-emerald-700 mt-1">
             เป้าหมาย {totalTrainingTarget} ชม. ({Math.round((totalTrainingActual/totalTrainingTarget)*100)}% สำเร็จ)
           </p>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+        <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400 font-medium">จำนวน LTI ทั้งปี</span>
-            <Target className="w-5 h-5 text-rose-400" />
+            <span className="text-xs text-slate-500 font-medium">จำนวน LTI ทั้งปี</span>
+            <Target className="w-5 h-5 text-rose-600" />
           </div>
-          <h3 className="text-2xl font-black text-rose-400 mt-2">
-            {totalLTI} <span className="text-xs font-normal text-slate-400">ครั้ง</span>
+          <h3 className="text-2xl font-black text-rose-600 mt-2">
+            {totalLTI} <span className="text-xs font-normal text-slate-500">ครั้ง</span>
           </h3>
-          <p className="text-[11px] text-slate-400 mt-1">เป้าหมาย Zero LTI</p>
+          <p className="text-[11px] text-slate-500 mt-1">เป้าหมาย Zero LTI</p>
         </div>
 
       </div>
 
       {/* Monthly Breakdown Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div className="p-4 border-b border-slate-800 font-bold text-white text-sm">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div className="p-4 border-b border-slate-200 font-bold text-slate-900 text-sm">
           ตารางบันทึกผลงาน Safety KPI รายเดือน (Year 2026)
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-slate-300">
-            <thead className="bg-slate-800/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
+          <table className="w-full text-xs text-left text-slate-700">
+            <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-4">เดือน</th>
                 <th className="py-3 px-3 text-right">ชั่วโมงปลอดภัย</th>
@@ -268,46 +274,46 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
                 <th className="py-3 px-3 text-center">การจัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
-              {kpis.map((kpi) => (
-                <tr key={kpi.month} className="hover:bg-slate-800/50 transition-colors">
-                  <td className="py-3 px-4 font-bold text-white">
+            <tbody className="divide-y divide-slate-200">
+              {filteredKPIs.map((kpi) => (
+                <tr key={kpi.month} className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3 px-4 font-bold text-slate-900">
                     {kpi.monthName}
                   </td>
 
-                  <td className="py-3 px-3 text-right font-mono text-emerald-400 font-bold">
+                  <td className="py-3 px-3 text-right font-mono text-emerald-700 font-bold">
                     {kpi.safeManHours.toLocaleString()}
                   </td>
 
                   <td className="py-3 px-3 text-center">
-                    <span className={`font-bold ${kpi.actualLTI === 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    <span className={`font-bold ${kpi.actualLTI === 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                       {kpi.actualLTI}
                     </span> / {kpi.targetLTI}
                   </td>
 
                   <td className="py-3 px-3 text-center">
-                    <span className="font-bold text-amber-400">{kpi.actualNLTI}</span> / {kpi.targetNLTI}
+                    <span className="font-bold text-amber-700">{kpi.actualNLTI}</span> / {kpi.targetNLTI}
                   </td>
 
-                  <td className="py-3 px-3 text-center font-bold text-amber-300">
+                  <td className="py-3 px-3 text-center font-bold text-amber-800">
                     {kpi.nearMissReported} เรื่อง
                   </td>
 
-                  <td className="py-3 px-3 text-center font-bold text-sky-300">
+                  <td className="py-3 px-3 text-center font-bold text-sky-700">
                     {kpi.inspectionScoreAvg}%
                   </td>
 
-                  <td className="py-3 px-3 text-center text-slate-200">
-                    <span className="font-bold text-emerald-400">{kpi.trainingHoursActual}</span> / {kpi.trainingHoursTarget}
+                  <td className="py-3 px-3 text-center text-slate-700">
+                    <span className="font-bold text-emerald-700">{kpi.trainingHoursActual}</span> / {kpi.trainingHoursTarget}
                   </td>
 
                   <td className="py-3 px-3 text-center">
                     {kpi.actualLTI === 0 ? (
-                      <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded text-[10px] font-bold">
+                      <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded text-[10px] font-bold">
                         ผ่านเกณฑ์
                       </span>
                     ) : (
-                      <span className="bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded text-[10px] font-bold">
+                      <span className="bg-rose-100 text-rose-800 border border-rose-300 px-2 py-0.5 rounded text-[10px] font-bold">
                         ไม่ผ่าน LTI
                       </span>
                     )}
@@ -318,14 +324,14 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
                       <button
                         onClick={() => handleOpenEdit(kpi)}
                         title="แก้ไขรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-amber-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDelete(kpi.month)}
                         title="ลบรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-rose-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -340,103 +346,103 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-lg w-full p-6 shadow-xl text-slate-200">
-            <h3 className="text-lg font-bold text-white mb-4 flex items-center">
-              <TrendingUp className="w-5 h-5 text-emerald-400 mr-2" />
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-2xl text-slate-800">
+            <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
+              <TrendingUp className="w-5 h-5 text-emerald-600 mr-2" />
               {editingItem ? 'แก้ไขบันทึก Safety KPI' : 'ลงบันทึก Safety KPI ประจำเดือน'}
             </h3>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ชื่อเดือน</label>
+                  <label className="block text-slate-700 font-medium mb-1">ชื่อเดือน</label>
                   <input
                     type="text"
                     required
                     placeholder="เช่น ส.ค. 2026"
                     value={monthName}
                     onChange={(e) => setMonthName(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ชั่วโมงทำงานปลอดภัยประจำเดือน</label>
+                  <label className="block text-slate-700 font-medium mb-1">ชั่วโมงทำงานปลอดภัยประจำเดือน</label>
                   <input
                     type="number"
                     value={safeManHours}
                     onChange={(e) => setSafeManHours(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">อุบัติเหตุ LTI (หยุดงาน)</label>
+                  <label className="block text-slate-700 font-medium mb-1">อุบัติเหตุ LTI (หยุดงาน)</label>
                   <input
                     type="number"
                     value={actualLTI}
                     onChange={(e) => setActualLTI(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">อุบัติเหตุ NLTI (ไม่หยุดงาน)</label>
+                  <label className="block text-slate-700 font-medium mb-1">อุบัติเหตุ NLTI (ไม่หยุดงาน)</label>
                   <input
                     type="number"
                     value={actualNLTI}
                     onChange={(e) => setActualNLTI(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">จำนวนรายงาน Near Miss</label>
+                  <label className="block text-slate-700 font-medium mb-1">จำนวนรายงาน Near Miss</label>
                   <input
                     type="number"
                     value={nearMissReported}
                     onChange={(e) => setNearMissReported(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">คะแนน Safety Inspection (%)</label>
+                  <label className="block text-slate-700 font-medium mb-1">คะแนน Safety Inspection (%)</label>
                   <input
                     type="number"
                     value={inspectionScoreAvg}
                     onChange={(e) => setInspectionScoreAvg(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">ชั่วโมงอบรมความปลอดภัยสะสมประจำเดือน</label>
+                <label className="block text-slate-700 font-medium mb-1">ชั่วโมงอบรมความปลอดภัยสะสมประจำเดือน</label>
                 <input
                   type="number"
                   value={trainingHoursActual}
                   onChange={(e) => setTrainingHoursActual(Number(e.target.value))}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
-              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-800">
+              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold shadow-xs"
                 >
                   {editingItem ? 'บันทึกการแก้ไข' : 'บันทึก KPI'}
                 </button>

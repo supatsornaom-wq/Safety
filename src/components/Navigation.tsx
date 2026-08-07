@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   FileText,
@@ -12,6 +12,10 @@ import {
   GraduationCap,
   Newspaper,
   CalendarRange,
+  Menu,
+  X,
+  ChevronRight,
+  Layers,
 } from 'lucide-react';
 
 export type TabType = 
@@ -43,36 +47,42 @@ export const Navigation: React.FC<NavigationProps> = ({
   setActiveTab,
   badgeCounts,
 }) => {
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+
   const mainNavs = [
     {
       id: 'dashboard' as TabType,
       label: 'Dashboard สรุปผล',
       icon: LayoutDashboard,
-      highlight: true,
+      desc: 'สรุปภาพรวมความปลอดภัย',
     },
     {
       id: 'accident_incident' as TabType,
       label: '1. Accident & Incident',
       icon: Activity,
+      desc: 'รายงานอุบัติเหตุ/การเจ็บป่วย',
       badge: badgeCounts.accidentCount > 0 ? badgeCounts.accidentCount : null,
-      badgeColor: 'bg-rose-500',
+      badgeColor: 'bg-rose-500 text-white',
     },
     {
       id: 'risk_assessment' as TabType,
       label: '2. Risk Assessment',
       icon: AlertTriangle,
+      desc: 'ประเมินความเสี่ยง JSA/HIRA',
     },
     {
       id: 'legal_compliance' as TabType,
       label: '3. Legal Compliance',
       icon: Scale,
+      desc: 'ประเมินสอดคล้องกฎหมาย SHE',
       badge: badgeCounts.openLegalCount > 0 ? badgeCounts.openLegalCount : null,
-      badgeColor: 'bg-amber-500',
+      badgeColor: 'bg-amber-500 text-white',
     },
     {
       id: 'safety_plan' as TabType,
       label: '4. แผนงานความปลอดภัย',
       icon: CalendarRange,
+      desc: 'แผนดำเนินงานประจำปี (Safety Plan)',
     },
   ];
 
@@ -81,106 +91,212 @@ export const Navigation: React.FC<NavigationProps> = ({
       id: 'safety_inspection' as TabType,
       label: '1. Safety Inspection',
       icon: SearchCheck,
+      desc: 'ตรวจความปลอดภัยประจำวัน/เดือน',
     },
     {
       id: 'nearmiss' as TabType,
       label: '2. Nearmiss',
       icon: Zap,
+      desc: 'รายงานเหตุการณ์เกือบเกิดอุบัติเหตุ',
       badge: badgeCounts.nearMissCount > 0 ? badgeCounts.nearMissCount : null,
-      badgeColor: 'bg-amber-500',
+      badgeColor: 'bg-amber-500 text-white',
     },
     {
       id: 'work_permit' as TabType,
       label: '3. Work Permit',
       icon: FileCheck2,
+      desc: 'ใบอนุญาตทำงานเสี่ยงอันตราย',
       badge: badgeCounts.activePermits > 0 ? badgeCounts.activePermits : null,
-      badgeColor: 'bg-emerald-500',
+      badgeColor: 'bg-emerald-500 text-white',
     },
     {
       id: 'safety_kpi' as TabType,
       label: '4. Safety KPI',
       icon: TrendingUp,
+      desc: 'ดัชนีวัดผลงานความปลอดภัยประจำเดือน',
     },
     {
       id: 'safety_training' as TabType,
       label: '5. Safety Training',
       icon: GraduationCap,
+      desc: 'บันทึกประวัติการอบรมความปลอดภัย',
     },
     {
       id: 'safety_news' as TabType,
       label: '6. Safety News',
       icon: Newspaper,
+      desc: 'ข่าวสาร ประกาศ & Safety Alert',
     },
   ];
 
+  const handleSelectTab = (tab: TabType) => {
+    setActiveTab(tab);
+    setIsMobileOpen(false);
+  };
+
+  // Find active label for mobile header bar display
+  const allNavs = [...mainNavs, ...operationalNavs];
+  const activeNavObj = allNavs.find((n) => n.id === activeTab);
+
   return (
-    <nav className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 text-slate-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Main Categories Group */}
-        <div className="flex flex-col space-y-2 py-2.5">
-          
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase mr-1 px-2 py-0.5 bg-emerald-950/60 border border-emerald-800/40 rounded">
-              หัวข้อหลัก:
+    <aside className="w-full lg:w-72 shrink-0">
+      {/* Mobile Toggle Button (Visible only on mobile screens < lg) */}
+      <div className="lg:hidden bg-white border border-slate-200 rounded-xl p-3 mb-4 shadow-xs flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          {activeNavObj && (
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100">
+              <activeNavObj.icon className="w-5 h-5" />
+            </div>
+          )}
+          <div>
+            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
+              เมนูเครื่องมือปัจจุบัน
             </span>
+            <span className="text-sm font-bold text-slate-800">
+              {activeNavObj ? activeNavObj.label : 'เลือกเมนู'}
+            </span>
+          </div>
+        </div>
+
+        <button
+          onClick={() => setIsMobileOpen(!isMobileOpen)}
+          className="inline-flex items-center space-x-1.5 px-3 py-2 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
+        >
+          {isMobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          <span>{isMobileOpen ? 'ปิดเมนู' : 'เครื่องมือทั้งหมด'}</span>
+        </button>
+      </div>
+
+      {/* Main Left Sidebar Navigation Container */}
+      <nav
+        className={`${
+          isMobileOpen ? 'block' : 'hidden'
+        } lg:block bg-white border border-slate-200 rounded-2xl p-4 shadow-sm lg:sticky lg:top-20 space-y-6 max-h-[calc(100vh-6rem)] overflow-y-auto`}
+      >
+        {/* Sidebar Header Title */}
+        <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <div className="p-1.5 bg-emerald-100 text-emerald-700 rounded-lg">
+              <Layers className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                เมนูเครื่องมือ (Tools)
+              </h2>
+              <p className="text-[11px] text-slate-500">11 ระบบบริหารความปลอดภัย</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 1: Core Dashboards & Main Modules */}
+        <div>
+          <div className="flex items-center justify-between mb-2 px-1">
+            <span className="text-[11px] font-bold text-emerald-800 tracking-wider uppercase bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded">
+              หัวข้อหลัก (Core)
+            </span>
+            <span className="text-[10px] font-semibold text-slate-400">5 รายการ</span>
+          </div>
+
+          <div className="space-y-1">
             {mainNavs.map((nav) => {
               const Icon = nav.icon;
               const isActive = activeTab === nav.id;
               return (
                 <button
                   key={nav.id}
-                  onClick={() => setActiveTab(nav.id)}
-                  className={`inline-flex items-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  onClick={() => handleSelectTab(nav.id)}
+                  className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left text-xs font-medium transition-all cursor-pointer group ${
                     isActive
-                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950 font-semibold ring-1 ring-emerald-400/50'
-                      : 'hover:bg-slate-800 text-slate-300 hover:text-white'
+                      ? 'bg-emerald-600 text-white font-semibold shadow-xs ring-1 ring-emerald-700/50'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                  <span>{nav.label}</span>
-                  {nav.badge && (
-                    <span className={`ml-1.5 text-[10px] text-white px-1.5 py-0.2 rounded-full font-bold ${nav.badgeColor}`}>
-                      {nav.badge}
-                    </span>
-                  )}
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <Icon
+                      className={`w-4 h-4 shrink-0 transition-colors ${
+                        isActive ? 'text-white' : 'text-slate-500 group-hover:text-emerald-600'
+                      }`}
+                    />
+                    <span className="truncate">{nav.label}</span>
+                  </div>
+
+                  <div className="flex items-center space-x-1.5 shrink-0 ml-2">
+                    {nav.badge && (
+                      <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${nav.badgeColor}`}>
+                        {nav.badge}
+                      </span>
+                    )}
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 opacity-60 transition-transform group-hover:translate-x-0.5 ${
+                        isActive ? 'text-white opacity-100' : 'text-slate-400'
+                      }`}
+                    />
+                  </div>
                 </button>
               );
             })}
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 border-t border-slate-800/60">
-            <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase mr-1 px-2 py-0.5 bg-slate-800/60 border border-slate-700/40 rounded">
-              รายการเพิ่มเติม:
+        {/* Section 2: Operational Modules & Reports */}
+        <div className="pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-between mb-2 px-1">
+            <span className="text-[11px] font-bold text-slate-700 tracking-wider uppercase bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
+              รายการเพิ่มเติม (Operations)
             </span>
+            <span className="text-[10px] font-semibold text-slate-400">6 รายการ</span>
+          </div>
+
+          <div className="space-y-1">
             {operationalNavs.map((nav) => {
               const Icon = nav.icon;
               const isActive = activeTab === nav.id;
               return (
                 <button
                   key={nav.id}
-                  onClick={() => setActiveTab(nav.id)}
-                  className={`inline-flex items-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  onClick={() => handleSelectTab(nav.id)}
+                  className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left text-xs font-medium transition-all cursor-pointer group ${
                     isActive
-                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950 font-semibold ring-1 ring-emerald-400/50'
-                      : 'hover:bg-slate-800 text-slate-300 hover:text-white'
+                      ? 'bg-emerald-600 text-white font-semibold shadow-xs ring-1 ring-emerald-700/50'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                  <span>{nav.label}</span>
-                  {nav.badge && (
-                    <span className={`ml-1.5 text-[10px] text-white px-1.5 py-0.2 rounded-full font-bold ${nav.badgeColor}`}>
-                      {nav.badge}
-                    </span>
-                  )}
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <Icon
+                      className={`w-4 h-4 shrink-0 transition-colors ${
+                        isActive ? 'text-white' : 'text-slate-500 group-hover:text-emerald-600'
+                      }`}
+                    />
+                    <span className="truncate">{nav.label}</span>
+                  </div>
+
+                  <div className="flex items-center space-x-1.5 shrink-0 ml-2">
+                    {nav.badge && (
+                      <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${nav.badgeColor}`}>
+                        {nav.badge}
+                      </span>
+                    )}
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 opacity-60 transition-transform group-hover:translate-x-0.5 ${
+                        isActive ? 'text-white opacity-100' : 'text-slate-400'
+                      }`}
+                    />
+                  </div>
                 </button>
               );
             })}
           </div>
-
         </div>
 
-      </div>
-    </nav>
+        {/* Quick System Badge Footer */}
+        <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200/60">
+          <p className="font-semibold text-slate-700 mb-0.5">💡 ระบบรายงาน SHE รวม</p>
+          <p className="text-[10px] text-slate-500 leading-tight">
+            เลือกเมนูทางซ้ายมือเพื่อเข้าถึงเครื่องมือบันทึก ตรวจสอบ และสรุปสถิติตามกฎหมาย
+          </p>
+        </div>
+      </nav>
+    </aside>
   );
 };
+

@@ -21,8 +21,10 @@ import {
 } from 'lucide-react';
 import { AccidentRecord, InjurySeverity, StatusType } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
+import { isDateMatchingSelection } from '../utils/dateUtils';
 
 interface AccidentIncidentViewProps {
+  selectedMonth?: string;
   accidents: AccidentRecord[];
   onAddAccident: (newAccident: AccidentRecord) => void;
   onUpdateAccident: (updatedAccident: AccidentRecord) => void;
@@ -30,6 +32,7 @@ interface AccidentIncidentViewProps {
 }
 
 export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
+  selectedMonth = 'ALL',
   accidents,
   onAddAccident,
   onUpdateAccident,
@@ -39,6 +42,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
   const [selectedFleet, setSelectedFleet] = useState<string>('ทั้งหมด');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AccidentRecord | null>(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<AccidentRecord | null>(null);
 
   // Form State
   const [fleet, setFleet] = useState('สุราษฎร์ธานี');
@@ -73,6 +77,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
   const fleetList = ['ทั้งหมด', 'สระบุรี', 'สุราษฎร์ธานี', 'สงขลา'];
 
   const filteredAccidents = accidents.filter(a => {
+    const matchMonth = isDateMatchingSelection(a.date, a.month, selectedMonth);
     const matchFleet = selectedFleet === 'ทั้งหมด' || (a.fleet || a.department).includes(selectedFleet);
     const searchLower = searchTerm.toLowerCase();
     const matchSearch = 
@@ -85,11 +90,11 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
       (a.province && a.province.toLowerCase().includes(searchLower)) ||
       (a.reportFileName && a.reportFileName.toLowerCase().includes(searchLower)) ||
       a.incidentType.toLowerCase().includes(searchLower);
-    return matchFleet && matchSearch;
+    return matchMonth && matchFleet && matchSearch;
   });
 
-  const totalDamageCost = accidents.reduce((sum, a) => sum + (a.damageCost || 0), 0);
-  const totalFuelLeak = accidents.reduce((sum, a) => sum + (a.fuelLeakLiters || 0), 0);
+  const totalDamageCost = filteredAccidents.reduce((sum, a) => sum + (a.damageCost || 0), 0);
+  const totalFuelLeak = filteredAccidents.reduce((sum, a) => sum + (a.fuelLeakLiters || 0), 0);
 
   const handleOpenAdd = () => {
     setEditingItem(null);
@@ -149,10 +154,8 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('คุณต้องการลบบันทึกอุบัติเหตุนี้ใช่หรือไม่?')) {
-      onDeleteAccident(id);
-    }
+  const handleDelete = (item: AccidentRecord) => {
+    setDeleteConfirmItem(item);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -351,43 +354,43 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
     <div className="space-y-6">
       
       {/* Header Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center">
-            <Activity className="w-5 h-5 text-rose-400 mr-2" />
+          <h2 className="text-lg font-bold text-slate-900 flex items-center">
+            <Activity className="w-5 h-5 text-rose-600 mr-2" />
             3. Fleet Accident & Incident (ทะเบียนบันทึกอุบัติเหตุขนส่งแยกตามฟลีท)
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             บันทึกอุบัติเหตุขนส่งสินค้าวัตถุอันตราย แยกรายฟลีท (สระบุรี, สุราษฎร์ธานี, สงขลา) พนักงานขับรถ ทะเบียนรถ ผลการตัดสินความรับผิด และปริมาณน้ำมันรั่วไหล
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {totalFuelLeak > 0 && (
-            <div className="bg-amber-950/60 border border-amber-500/30 px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5">
-              <Droplets className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-slate-300">น้ำมันรั่วไหลรวม: </span>
-              <span className="font-bold text-amber-400">{totalFuelLeak.toLocaleString()} ลิตร</span>
+            <div className="bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5">
+              <Droplets className="w-3.5 h-3.5 text-amber-600" />
+              <span className="text-slate-600">น้ำมันรั่วไหลรวม: </span>
+              <span className="font-bold text-amber-700">{totalFuelLeak.toLocaleString()} ลิตร</span>
             </div>
           )}
 
-          <div className="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-lg text-xs">
-            <span className="text-slate-400">เสียหายรวม: </span>
-            <span className="font-bold text-rose-400 ml-1">{totalDamageCost.toLocaleString()} บาท</span>
+          <div className="bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg text-xs">
+            <span className="text-slate-600">เสียหายรวม: </span>
+            <span className="font-bold text-rose-600 ml-1">{totalDamageCost.toLocaleString()} บาท</span>
           </div>
 
           <button
             onClick={handleExportExcel}
-            className="inline-flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-white hover:bg-slate-50 text-emerald-700 border border-emerald-300 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer shadow-2xs"
             title="ส่งออกรายงานอุบัติเหตุเป็นไฟล์ Excel"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>ส่งออก Excel</span>
           </button>
 
           <button
             onClick={handleOpenAdd}
-            className="inline-flex items-center space-x-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>บันทึกอุบัติเหตุใหม่</span>
@@ -396,10 +399,10 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
       </div>
 
       {/* Fleet Filter Tabs */}
-      <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 border-b border-slate-800">
+      <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 border-b border-slate-200">
         <div className="flex items-center space-x-2">
-          <Truck className="w-4 h-4 text-sky-400 shrink-0 ml-1" />
-          <span className="text-xs font-semibold text-slate-300 mr-2 shrink-0">เลือกฟลีท:</span>
+          <Truck className="w-4 h-4 text-sky-600 shrink-0 ml-1" />
+          <span className="text-xs font-semibold text-slate-700 mr-2 shrink-0">เลือกฟลีท:</span>
           <div className="flex space-x-1">
             {fleetList.map((f) => {
               const count = f === 'ทั้งหมด' 
@@ -411,13 +414,13 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                   onClick={() => setSelectedFleet(f)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center space-x-1.5 ${
                     selectedFleet === f
-                      ? 'bg-sky-500 text-slate-950 font-bold shadow-md'
-                      : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700/60'
+                      ? 'bg-sky-600 text-white font-bold shadow-2xs'
+                      : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
                   }`}
                 >
                   <span>{f === 'ทั้งหมด' ? 'ทุกฟลีท' : `ฟลีท${f}`}</span>
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                    selectedFleet === f ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-900 text-sky-400'
+                    selectedFleet === f ? 'bg-sky-700 text-white' : 'bg-slate-100 text-sky-700'
                   }`}>
                     {count}
                   </span>
@@ -434,21 +437,21 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
             placeholder="ค้นหา พขร., ทะเบียน, จังหวัด..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500"
+            className="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500 shadow-2xs"
           />
         </div>
       </div>
 
       {/* Accident Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div className="p-3 border-b border-slate-800 flex justify-between items-center text-xs text-slate-400">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div className="p-3 border-b border-slate-200 flex justify-between items-center text-xs text-slate-500">
           <span>แสดงรายการอุบัติเหตุ ({filteredAccidents.length} รายการ)</span>
-          <span className="text-[11px] text-slate-500">ข้อมูลเชื่อมโยง Google Sheets และ Excel</span>
+          <span className="text-[11px] text-slate-400">ข้อมูลเชื่อมโยง Google Sheets และ Excel</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-slate-300">
-            <thead className="bg-slate-800/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
+          <table className="w-full text-xs text-left text-slate-700">
+            <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-3">วันที่ / รหัส</th>
                 <th className="py-3 px-3">ฟลีท / พขร. / ทะเบียน</th>
@@ -463,42 +466,42 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                 <th className="py-3 px-3 text-center">จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-slate-200">
               {filteredAccidents.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-800/50 transition-colors">
-                  <td className="py-3 px-3 font-mono font-medium text-white whitespace-nowrap">
-                    <div className="text-slate-200">{item.date}</div>
-                    <div className="text-[10px] text-slate-500">{item.id}</div>
+                <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="py-3 px-3 font-mono font-medium text-slate-900 whitespace-nowrap">
+                    <div className="text-slate-800">{item.date}</div>
+                    <div className="text-[10px] text-slate-400">{item.id}</div>
                     {item.timeOfDay && (
-                      <div className="text-[10px] text-sky-400 font-mono">⏰ {item.timeOfDay} น.</div>
+                      <div className="text-[10px] text-sky-600 font-mono">⏰ {item.timeOfDay} น.</div>
                     )}
                   </td>
 
-                  <td className="py-3 px-3 text-slate-200">
-                    <div className="font-bold text-sky-300 flex items-center gap-1">
-                      <Truck className="w-3 h-3 text-sky-400 shrink-0" />
+                  <td className="py-3 px-3 text-slate-800">
+                    <div className="font-bold text-sky-700 flex items-center gap-1">
+                      <Truck className="w-3 h-3 text-sky-600 shrink-0" />
                       <span>ฟลีท{item.fleet || item.department.replace('ฟลีท', '')}</span>
                     </div>
                     {item.driverName && (
-                      <div className="text-[11px] text-slate-300 font-medium mt-0.5 flex items-center gap-1">
+                      <div className="text-[11px] text-slate-700 font-medium mt-0.5 flex items-center gap-1">
                         <User className="w-3 h-3 text-slate-400 shrink-0" />
                         <span>{item.driverName}</span>
                       </div>
                     )}
                     {item.vehiclePlate && (
-                      <div className="text-[10px] font-mono text-amber-300 bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-800/40 inline-block mt-1">
+                      <div className="text-[10px] font-mono text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 inline-block mt-1">
                         {item.vehiclePlate}
                       </div>
                     )}
                   </td>
 
-                  <td className="py-3 px-3 text-slate-300 max-w-[150px]">
-                    <div className="font-medium text-white flex items-start gap-1">
-                      <MapPin className="w-3 h-3 text-rose-400 shrink-0 mt-0.5" />
+                  <td className="py-3 px-3 text-slate-700 max-w-[150px]">
+                    <div className="font-medium text-slate-900 flex items-start gap-1">
+                      <MapPin className="w-3 h-3 text-rose-500 shrink-0 mt-0.5" />
                       <span>{item.location}</span>
                     </div>
                     {item.province && (
-                      <div className="text-[10px] text-slate-400 ml-4 font-semibold">
+                      <div className="text-[10px] text-slate-500 ml-4 font-semibold">
                         จ.{item.province}
                       </div>
                     )}
@@ -506,15 +509,15 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
 
                   <td className="py-3 px-3 text-center whitespace-nowrap">
                     {item.faultStatus === 'ฝ่ายถูก' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                         ฝ่ายถูก (คู่กรณีผิด)
                       </span>
                     ) : item.faultStatus === 'ฝ่ายผิด' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
                         ฝ่ายผิด
                       </span>
                     ) : item.faultStatus === 'ประมาทร่วม' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                         ประมาทร่วม
                       </span>
                     ) : (
@@ -525,42 +528,42 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                   <td className="py-3 px-3 text-center whitespace-nowrap">
                     {item.severity === 'LTI' ? (
                       <div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
                           LTI (หยุดงาน)
                         </span>
-                        <div className="text-[10px] text-rose-400 font-bold mt-1">
+                        <div className="text-[10px] text-rose-600 font-bold mt-1">
                           หยุด {item.lostDays} วัน
                         </div>
                       </div>
                     ) : (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                         NLTI (ไม่หยุดงาน)
                       </span>
                     )}
                   </td>
 
                   <td className="py-3 px-3 text-right whitespace-nowrap">
-                    <div className="font-bold text-amber-300">
+                    <div className="font-bold text-amber-700">
                       {item.damageCost && item.damageCost > 0 ? `${item.damageCost.toLocaleString()} ฿` : '-'}
                     </div>
                     {item.fuelLeakLiters && item.fuelLeakLiters > 0 ? (
-                      <div className="text-[10px] text-rose-400 font-bold mt-0.5 flex items-center justify-end gap-1">
-                        <Droplets className="w-3 h-3 text-rose-400" />
+                      <div className="text-[10px] text-rose-600 font-bold mt-0.5 flex items-center justify-end gap-1">
+                        <Droplets className="w-3 h-3 text-rose-600" />
                         <span>รั่ว {item.fuelLeakLiters.toLocaleString()} ลิตร</span>
                       </div>
                     ) : null}
                   </td>
 
-                  <td className="py-3 px-4 text-slate-300 max-w-xs">
-                    <p className="font-medium text-white">{item.description}</p>
-                    <p className="text-[11px] text-slate-400 mt-1 italic">
+                  <td className="py-3 px-4 text-slate-700 max-w-xs">
+                    <p className="font-medium text-slate-900">{item.description}</p>
+                    <p className="text-[11px] text-slate-500 mt-1 italic">
                       สาเหตุ: {item.cause || item.mainCause}
                     </p>
                   </td>
 
-                  <td className="py-3 px-4 text-slate-300 max-w-xs">
+                  <td className="py-3 px-4 text-slate-700 max-w-xs">
                     <p>{item.correctiveAction}</p>
-                    <span className="text-[10px] text-slate-400 block mt-1">
+                    <span className="text-[10px] text-slate-500 block mt-1">
                       ผู้รับผิดชอบ: {item.responsiblePerson}
                     </span>
                   </td>
@@ -573,12 +576,12 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                           download={item.reportFileName}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center space-x-1 bg-sky-950/80 hover:bg-sky-900 text-sky-300 border border-sky-600/40 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors"
+                          className="inline-flex items-center space-x-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors"
                           title={`ดาวน์โหลด/ดูไฟล์ ${item.reportFileName}`}
                         >
-                          <FileText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                          <FileText className="w-3.5 h-3.5 text-sky-600 shrink-0" />
                           <span className="truncate max-w-[100px]">{item.reportFileName}</span>
-                          <Download className="w-3 h-3 text-sky-400 ml-0.5 shrink-0" />
+                          <Download className="w-3 h-3 text-sky-600 ml-0.5 shrink-0" />
                         </a>
                         <button
                           onClick={() => {
@@ -587,7 +590,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                             }
                           }}
                           title="ยกเลิกไฟล์แนบ"
-                          className="p-1 text-slate-400 hover:text-rose-400 rounded transition-colors cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -595,10 +598,10 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                     ) : (
                       <button
                         onClick={() => triggerQuickAttach(item)}
-                        className="inline-flex items-center space-x-1 text-slate-300 hover:text-sky-300 bg-slate-800 hover:bg-slate-700/80 border border-slate-700/80 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer"
+                        className="inline-flex items-center space-x-1 text-slate-700 hover:text-sky-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer"
                         title="แนบไฟล์รายงานสอบสวนสำหรับรายการนี้"
                       >
-                        <Paperclip className="w-3.5 h-3.5 text-sky-400" />
+                        <Paperclip className="w-3.5 h-3.5 text-sky-600" />
                         <span>แนบไฟล์รายงาน</span>
                       </button>
                     )}
@@ -606,13 +609,13 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
 
                   <td className="py-3 px-3 text-center whitespace-nowrap">
                     {item.status === 'ดำเนินการเสร็จสิ้น' ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                        <CheckCircle2 className="w-3 h-3 mr-1" />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
                         เสร็จสิ้น
                       </span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        <Clock className="w-3 h-3 mr-1" />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-200">
+                        <Clock className="w-3 h-3 mr-1 text-amber-600" />
                         กำลังดำเนินการ
                       </span>
                     )}
@@ -623,14 +626,14 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                       <button
                         onClick={() => handleOpenEdit(item)}
                         title="แก้ไขรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-amber-100 text-amber-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => handleDelete(item.id)}
+                        onClick={() => handleDelete(item)}
                         title="ลบรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -654,10 +657,10 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl text-slate-200 my-8">
-            <h3 className="text-lg font-bold text-white mb-4 flex items-center">
-              <Activity className="w-5 h-5 text-rose-400 mr-2" />
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-6 shadow-2xl text-slate-800 my-8">
+            <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
+              <Activity className="w-5 h-5 text-rose-600 mr-2" />
               {editingItem ? 'แก้ไขบันทึกอุบัติเหตุขนส่ง' : 'บันทึกอุบัติเหตุขนส่งใหม่'}
             </h3>
 
@@ -666,11 +669,11 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
               {/* Fleet & Driver info */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ฟลีท (Fleet) *</label>
+                  <label className="block text-slate-700 font-medium mb-1">ฟลีท (Fleet) *</label>
                   <select
                     value={fleet}
                     onChange={(e) => setFleet(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500 font-semibold"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500 font-semibold"
                   >
                     <option value="สุราษฎร์ธานี">ฟลีทสุราษฎร์ธานี</option>
                     <option value="สระบุรี">ฟลีทสระบุรี</option>
@@ -679,24 +682,24 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ชื่อพนักงานขับรถ (พขร.)</label>
+                  <label className="block text-slate-700 font-medium mb-1">ชื่อพนักงานขับรถ (พขร.)</label>
                   <input
                     type="text"
                     placeholder="เช่น นายอถัพล โพธิ์สุวรรณ"
                     value={driverName}
                     onChange={(e) => setDriverName(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ทะเบียนรถ (หัว/หาง)</label>
+                  <label className="block text-slate-700 font-medium mb-1">ทะเบียนรถ (หัว/หาง)</label>
                   <input
                     type="text"
                     placeholder="เช่น นศ.70-5406/นศ.70-3762"
                     value={vehiclePlate}
                     onChange={(e) => setVehiclePlate(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500 font-mono"
                   />
                 </div>
               </div>
@@ -704,37 +707,37 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
               {/* Location & Province & Time */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">สถานที่เกิดเหตุ *</label>
+                  <label className="block text-slate-700 font-medium mb-1">สถานที่เกิดเหตุ *</label>
                   <input
                     type="text"
                     required
                     placeholder="เช่น เคียนซา / เคียนซา"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">จังหวัด *</label>
+                  <label className="block text-slate-700 font-medium mb-1">จังหวัด *</label>
                   <input
                     type="text"
                     required
                     placeholder="เช่น สุราษฎร์ธานี"
                     value={province}
                     onChange={(e) => setProvince(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">เวลาที่เกิดเหตุ</label>
+                  <label className="block text-slate-700 font-medium mb-1">เวลาที่เกิดเหตุ</label>
                   <input
                     type="text"
                     placeholder="เช่น 07:39"
                     value={timeOfDay}
                     onChange={(e) => setTimeOfDay(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500 font-mono"
                   />
                 </div>
               </div>
@@ -742,22 +745,22 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
               {/* Incident type, Fault status & Severity */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ประเภทอุบัติเหตุ</label>
+                  <label className="block text-slate-700 font-medium mb-1">ประเภทอุบัติเหตุ</label>
                   <input
                     type="text"
                     placeholder="เช่น ความผิดคู่กรณี / เฉี่ยวชน / พลิกคว่ำ"
                     value={incidentType}
                     onChange={(e) => setIncidentType(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ผลตัดสินความรับผิด</label>
+                  <label className="block text-slate-700 font-medium mb-1">ผลตัดสินความรับผิด</label>
                   <select
                     value={faultStatus}
                     onChange={(e) => setFaultStatus(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                   >
                     <option value="ฝ่ายถูก">ฝ่ายถูก (คู่กรณีเป็นฝ่ายผิด)</option>
                     <option value="ฝ่ายผิด">ฝ่ายผิด (พขร. ศิรินคร เป็นฝ่ายผิด)</option>
@@ -766,11 +769,11 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ระดับความรุนแรง</label>
+                  <label className="block text-slate-700 font-medium mb-1">ระดับความรุนแรง</label>
                   <select
                     value={severity}
                     onChange={(e) => setSeverity(e.target.value as InjurySeverity)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                   >
                     <option value="NLTI">ไม่หยุดงาน (NLTI)</option>
                     <option value="LTI">ถึงขั้นหยุดงาน (LTI)</option>
@@ -782,92 +785,92 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {severity === 'LTI' && (
                   <div>
-                    <label className="block text-rose-300 font-medium mb-1">วันหยุดงาน (Days)</label>
+                    <label className="block text-rose-700 font-medium mb-1">วันหยุดงาน (Days)</label>
                     <input
                       type="number"
                       min={1}
                       value={lostDays}
                       onChange={(e) => setLostDays(Number(e.target.value))}
-                      className="w-full bg-slate-800 border border-rose-500/50 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500"
+                      className="w-full bg-slate-50 border border-rose-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-rose-500"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-amber-300 font-medium mb-1">มูลค่าเสียหาย (บาท)</label>
+                  <label className="block text-amber-800 font-medium mb-1">มูลค่าเสียหาย (บาท)</label>
                   <input
                     type="number"
                     min={0}
                     value={damageCost}
                     onChange={(e) => setDamageCost(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-amber-500/50 rounded-xl p-2.5 text-white focus:outline-none focus:border-amber-500 font-mono"
+                    className="w-full bg-slate-50 border border-amber-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-amber-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-amber-300 font-medium mb-1">น้ำมันรั่วไหล (ลิตร)</label>
+                  <label className="block text-amber-800 font-medium mb-1">น้ำมันรั่วไหล (ลิตร)</label>
                   <input
                     type="number"
                     min={0}
                     value={fuelLeakLiters}
                     onChange={(e) => setFuelLeakLiters(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-amber-500/50 rounded-xl p-2.5 text-white focus:outline-none focus:border-amber-500 font-mono"
+                    className="w-full bg-slate-50 border border-amber-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-amber-500 font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">รายละเอียดอุบัติเหตุ *</label>
+                <label className="block text-slate-700 font-medium mb-1">รายละเอียดอุบัติเหตุ *</label>
                 <textarea
                   required
                   rows={2}
                   placeholder="รายละเอียดเหตุการณ์ที่เกิดขึ้น..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">สาเหตุหลัก (Root Cause)</label>
+                <label className="block text-slate-700 font-medium mb-1">สาเหตุหลัก (Root Cause)</label>
                 <input
                   type="text"
                   placeholder="เช่น ขับรถไม่มีสมาธิ / ประเมินระยะเบรกผิดพลาด / คู่กรณีเลี้ยวตัดหน้า"
                   value={cause}
                   onChange={(e) => setCause(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">มาตรการแก้ไขและป้องกัน (CAPA)</label>
+                <label className="block text-slate-700 font-medium mb-1">มาตรการแก้ไขและป้องกัน (CAPA)</label>
                 <textarea
                   rows={2}
                   placeholder="มาตรการแก้ไขเฉพาะหน้าและการป้องกันไม่ให้เกิดซ้ำ..."
                   value={correctiveAction}
                   onChange={(e) => setCorrectiveAction(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ผู้รับผิดชอบ</label>
+                  <label className="block text-slate-700 font-medium mb-1">ผู้รับผิดชอบ</label>
                   <input
                     type="text"
                     placeholder="เจ้าหน้าที่ความปลอดภัย ฟลีท..."
                     value={responsiblePerson}
                     onChange={(e) => setResponsiblePerson(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">สถานะ</label>
+                  <label className="block text-slate-700 font-medium mb-1">สถานะ</label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as StatusType)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-sky-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-sky-500"
                   >
                     <option value="ดำเนินการเสร็จสิ้น">ดำเนินการเสร็จสิ้น</option>
                     <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
@@ -876,19 +879,19 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
               </div>
 
               {/* Investigation Report Upload Section */}
-              <div className="bg-slate-800/60 border border-slate-700/80 rounded-xl p-3.5 space-y-2 mt-2">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 mt-2">
                 <div className="flex items-center justify-between">
-                  <label className="block text-slate-200 font-bold flex items-center gap-1.5 text-xs">
-                    <Paperclip className="w-4 h-4 text-sky-400" />
+                  <label className="block text-slate-800 font-bold flex items-center gap-1.5 text-xs">
+                    <Paperclip className="w-4 h-4 text-sky-600" />
                     <span>แนบไฟล์รายงานการสอบสวนอุบัติเหตุ (Investigation Report)</span>
                   </label>
                   {reportFileName && (
-                    <span className="text-[10px] text-emerald-300 bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-semibold">
+                    <span className="text-[10px] text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded font-mono font-semibold">
                       ✓ แนบไฟล์เรียบร้อย
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-500">
                   แนบไฟล์เอกสารรายงานผลสอบสวนหาสาเหตุอุบัติเหตุ (รองรับ PDF, Word, รูปภาพ)
                 </p>
 
@@ -901,10 +904,10 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                 />
 
                 {reportFileName ? (
-                  <div className="flex items-center justify-between bg-slate-900 border border-sky-500/30 rounded-xl p-2.5 text-xs">
+                  <div className="flex items-center justify-between bg-white border border-sky-200 rounded-xl p-2.5 text-xs shadow-2xs">
                     <div className="flex items-center space-x-2 truncate mr-2">
-                      <FileText className="w-4 h-4 text-sky-400 shrink-0" />
-                      <span className="text-white font-medium truncate">{reportFileName}</span>
+                      <FileText className="w-4 h-4 text-sky-600 shrink-0" />
+                      <span className="text-slate-900 font-medium truncate">{reportFileName}</span>
                     </div>
                     <div className="flex items-center space-x-2 shrink-0">
                       {reportFileData && (
@@ -913,9 +916,9 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                           download={reportFileName}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center space-x-1 px-2.5 py-1 bg-sky-950 hover:bg-sky-900 text-sky-300 border border-sky-500/40 rounded-lg text-xs font-semibold transition-colors"
+                          className="inline-flex items-center space-x-1 px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-300 rounded-lg text-xs font-semibold transition-colors"
                         >
-                          <Download className="w-3.5 h-3.5 text-sky-400" />
+                          <Download className="w-3.5 h-3.5 text-sky-600" />
                           <span>เปิดดู/ดาวน์โหลด</span>
                         </a>
                       )}
@@ -926,7 +929,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                           setReportFileData('');
                           if (fileInputRef.current) fileInputRef.current.value = '';
                         }}
-                        className="p-1.5 bg-slate-800 hover:bg-rose-900/50 text-rose-400 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
                         title="ลบไฟล์แนบ"
                       >
                         <X className="w-4 h-4" />
@@ -937,30 +940,74 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full border-2 border-dashed border-slate-700 hover:border-sky-500/70 bg-slate-900/50 hover:bg-slate-800/60 rounded-xl p-3 text-slate-300 hover:text-white text-xs font-medium transition-all flex items-center justify-center space-x-2 cursor-pointer"
+                    className="w-full border-2 border-dashed border-slate-300 hover:border-sky-500 bg-white hover:bg-slate-50 rounded-xl p-3 text-slate-700 hover:text-slate-900 text-xs font-medium transition-all flex items-center justify-center space-x-2 cursor-pointer"
                   >
-                    <Upload className="w-4 h-4 text-sky-400" />
+                    <Upload className="w-4 h-4 text-sky-600" />
                     <span>คลิกเลือกไฟล์รายงานสอบสวนอุบัติเหตุ (PDF / Word / Image)</span>
                   </button>
                 )}
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-slate-800">
+              <div className="flex justify-end space-x-3 pt-4 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl transition-colors cursor-pointer font-semibold shadow-md"
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl transition-colors cursor-pointer font-semibold shadow-2xs"
                 >
                   {editingItem ? 'บันทึกการแก้ไข' : 'บันทึกอุบัติเหตุ'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Confirmation Modal for Deletion */}
+      {deleteConfirmItem && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-rose-200 rounded-xl max-w-md w-full p-6 shadow-2xl text-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center space-x-3 text-rose-600 mb-4">
+              <div className="p-2.5 bg-rose-50 rounded-xl border border-rose-200 shrink-0">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">ยืนยันการลบบันทึกอุบัติเหตุ</h3>
+                <p className="text-xs text-slate-500">การดำเนินการนี้จะลบรายการออกจากระบบทันที</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 my-4 text-xs space-y-1.5">
+              <p className="text-slate-500">
+                รหัสอุบัติเหตุ: <span className="text-rose-600 font-mono font-bold">{deleteConfirmItem.id}</span>
+              </p>
+              <p className="text-slate-800 font-medium line-clamp-2">
+                {deleteConfirmItem.driverName} ({deleteConfirmItem.vehiclePlate}) - {deleteConfirmItem.location}
+              </p>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmItem(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-lg transition-colors cursor-pointer font-medium"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={() => {
+                  onDeleteAccident(deleteConfirmItem.id);
+                  setDeleteConfirmItem(null);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
+              >
+                ยืนยันลบรายการ
+              </button>
+            </div>
           </div>
         </div>
       )}

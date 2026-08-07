@@ -13,8 +13,10 @@ import {
   Trash2
 } from 'lucide-react';
 import { RiskAssessment, RiskLevel, StatusType } from '../types';
+import { isDateMatchingSelection } from '../utils/dateUtils';
 
 interface RiskAssessmentViewProps {
+  selectedMonth?: string;
   risks: RiskAssessment[];
   onAddRisk: (newRisk: RiskAssessment) => void;
   onUpdateRisk: (updatedRisk: RiskAssessment) => void;
@@ -22,6 +24,7 @@ interface RiskAssessmentViewProps {
 }
 
 export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
+  selectedMonth = 'ALL',
   risks,
   onAddRisk,
   onUpdateRisk,
@@ -40,11 +43,15 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
   const [riskAfter, setRiskAfter] = useState<RiskLevel>('ต่ำ');
   const [assessor, setAssessor] = useState('');
 
-  const filteredRisks = risks.filter(r => 
-    r.activity.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.hazard.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredRisks = risks.filter(r => {
+    const matchMonth = isDateMatchingSelection(r.reviewDate, undefined, selectedMonth);
+    const searchLower = searchTerm.toLowerCase();
+    const matchSearch = 
+      r.activity.toLowerCase().includes(searchLower) ||
+      r.department.toLowerCase().includes(searchLower) ||
+      r.hazard.toLowerCase().includes(searchLower);
+    return matchMonth && matchSearch;
+  });
 
   const handleOpenAdd = () => {
     setEditingItem(null);
@@ -116,14 +123,14 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
   const getRiskColor = (level: RiskLevel) => {
     switch (level) {
       case 'สูงมาก':
-        return 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+        return 'bg-rose-100 text-rose-800 border-rose-300';
       case 'สูง':
-        return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+        return 'bg-amber-100 text-amber-800 border-amber-300';
       case 'ปานกลาง':
-        return 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+        return 'bg-sky-100 text-sky-800 border-sky-300';
       case 'ต่ำ':
       default:
-        return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
     }
   };
 
@@ -131,20 +138,20 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
     <div className="space-y-6">
       
       {/* Header Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-white flex items-center">
-            <AlertTriangle className="w-5 h-5 text-amber-400 mr-2" />
+          <h2 className="text-lg font-bold text-slate-900 flex items-center">
+            <AlertTriangle className="w-5 h-5 text-amber-600 mr-2" />
             2. Risk Assessment (ทะเบียนประเมินความเสี่ยงและมาตรการควบคุม)
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             ระบุอันตราย ประเมินระดับความเสี่ยงก่อนและหลังควบคุม (Risk Matrix) ตามมาตรฐาน ISO 45001
           </p>
         </div>
 
         <button
           onClick={handleOpenAdd}
-          className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-sm cursor-pointer self-start md:self-auto"
+          className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-xs cursor-pointer self-start md:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>เพิ่มรายการประเมินความเสี่ยง</span>
@@ -153,51 +160,51 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
 
       {/* Risk Matrix Legend Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-slate-900 border border-slate-800 p-3 rounded-lg flex items-center space-x-3">
-          <div className="w-8 h-8 rounded bg-rose-500/20 border border-rose-500/30 flex items-center justify-center font-bold text-xs text-rose-400">
+        <div className="bg-white border border-slate-200 p-3 rounded-lg flex items-center space-x-3 shadow-2xs">
+          <div className="w-8 h-8 rounded bg-rose-100 border border-rose-200 flex items-center justify-center font-bold text-xs text-rose-700 shrink-0">
             VH
           </div>
           <div>
-            <span className="text-xs font-bold text-rose-300 block">สูงมาก (Very High)</span>
-            <span className="text-[10px] text-slate-400">หยุดงานปรับปรุงทันที</span>
+            <span className="text-xs font-bold text-rose-800 block">สูงมาก (Very High)</span>
+            <span className="text-[10px] text-slate-500">หยุดงานปรับปรุงทันที</span>
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 p-3 rounded-lg flex items-center space-x-3">
-          <div className="w-8 h-8 rounded bg-amber-500/20 border border-amber-500/30 flex items-center justify-center font-bold text-xs text-amber-400">
+        <div className="bg-white border border-slate-200 p-3 rounded-lg flex items-center space-x-3 shadow-2xs">
+          <div className="w-8 h-8 rounded bg-amber-100 border border-amber-200 flex items-center justify-center font-bold text-xs text-amber-700 shrink-0">
             H
           </div>
           <div>
-            <span className="text-xs font-bold text-amber-300 block">สูง (High Risk)</span>
-            <span className="text-[10px] text-slate-400">มีมาตรการเร่งด่วน</span>
+            <span className="text-xs font-bold text-amber-800 block">สูง (High Risk)</span>
+            <span className="text-[10px] text-slate-500">มีมาตรการเร่งด่วน</span>
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 p-3 rounded-lg flex items-center space-x-3">
-          <div className="w-8 h-8 rounded bg-sky-500/20 border border-sky-500/30 flex items-center justify-center font-bold text-xs text-sky-400">
+        <div className="bg-white border border-slate-200 p-3 rounded-lg flex items-center space-x-3 shadow-2xs">
+          <div className="w-8 h-8 rounded bg-sky-100 border border-sky-200 flex items-center justify-center font-bold text-xs text-sky-700 shrink-0">
             M
           </div>
           <div>
-            <span className="text-xs font-bold text-sky-300 block">ปานกลาง (Medium)</span>
-            <span className="text-[10px] text-slate-400">เฝ้าระวังและควบคุม</span>
+            <span className="text-xs font-bold text-sky-800 block">ปานกลาง (Medium)</span>
+            <span className="text-[10px] text-slate-500">เฝ้าระวังและควบคุม</span>
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 p-3 rounded-lg flex items-center space-x-3">
-          <div className="w-8 h-8 rounded bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center font-bold text-xs text-emerald-400">
+        <div className="bg-white border border-slate-200 p-3 rounded-lg flex items-center space-x-3 shadow-2xs">
+          <div className="w-8 h-8 rounded bg-emerald-100 border border-emerald-200 flex items-center justify-center font-bold text-xs text-emerald-700 shrink-0">
             L
           </div>
           <div>
-            <span className="text-xs font-bold text-emerald-300 block">ต่ำ (Low Risk)</span>
-            <span className="text-[10px] text-slate-400">ยอมรับได้/ปฏิบัติตาม SOP</span>
+            <span className="text-xs font-bold text-emerald-800 block">ต่ำ (Low Risk)</span>
+            <span className="text-[10px] text-slate-500">ยอมรับได้/ปฏิบัติตาม SOP</span>
           </div>
         </div>
       </div>
 
       {/* Table & Search */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
         
-        <div className="p-4 border-b border-slate-800 flex justify-between items-center">
+        <div className="p-4 border-b border-slate-200 flex justify-between items-center">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -205,15 +212,15 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
               placeholder="ค้นหากิจกรรม, แผนก หรืออันตราย..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
             />
           </div>
-          <span className="text-xs text-slate-400">พบ {filteredRisks.length} รายการ</span>
+          <span className="text-xs text-slate-500">พบ {filteredRisks.length} รายการ</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-slate-300">
-            <thead className="bg-slate-800/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
+          <table className="w-full text-xs text-left text-slate-700">
+            <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-4">รหัส / กิจกรรมงาน</th>
                 <th className="py-3 px-3">แผนก</th>
@@ -225,19 +232,19 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
                 <th className="py-3 px-3 text-center">การจัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-slate-200">
               {filteredRisks.map((risk) => (
-                <tr key={risk.id} className="hover:bg-slate-800/50 transition-colors">
-                  <td className="py-3 px-4 font-medium text-white">
+                <tr key={risk.id} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="py-3 px-4 font-medium text-slate-900">
                     <span className="font-mono text-[10px] text-slate-400 block">{risk.id}</span>
                     {risk.activity}
                   </td>
 
-                  <td className="py-3 px-3 text-slate-300">
+                  <td className="py-3 px-3 text-slate-700">
                     {risk.department}
                   </td>
 
-                  <td className="py-3 px-4 text-slate-300">
+                  <td className="py-3 px-4 text-slate-700">
                     {risk.hazard}
                   </td>
 
@@ -247,7 +254,7 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
                     </span>
                   </td>
 
-                  <td className="py-3 px-4 text-slate-300 max-w-xs">
+                  <td className="py-3 px-4 text-slate-700 max-w-xs">
                     {risk.controlMeasure}
                   </td>
 
@@ -258,8 +265,8 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
                   </td>
 
                   <td className="py-3 px-3 text-center">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      <CheckCircle2 className="w-3 h-3 mr-1" />
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
                       ควบคุมแล้ว
                     </span>
                   </td>
@@ -269,14 +276,14 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
                       <button
                         onClick={() => handleOpenEdit(risk)}
                         title="แก้ไขรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-amber-100 text-amber-700 rounded-lg transition-colors cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDelete(risk.id)}
                         title="ลบรายการ"
-                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 bg-slate-100 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -292,33 +299,33 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-lg w-full p-6 shadow-xl text-slate-200">
-            <h3 className="text-lg font-bold text-white mb-4 flex items-center">
-              <AlertTriangle className="w-5 h-5 text-amber-400 mr-2" />
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-2xl text-slate-800">
+            <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
+              <AlertTriangle className="w-5 h-5 text-amber-600 mr-2" />
               {editingItem ? 'แก้ไขการประเมินความเสี่ยง' : 'ประเมินความเสี่ยงใหม่ (New Risk Assessment)'}
             </h3>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">กิจกรรม / ลักษณะงานที่ประเมิน *</label>
+                <label className="block text-slate-700 font-medium mb-1">กิจกรรม / ลักษณะงานที่ประเมิน *</label>
                 <input
                   type="text"
                   required
                   placeholder="เช่น การยกร้ายสินค้าด้วยเครน 5 ตัน"
                   value={activity}
                   onChange={(e) => setActivity(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">แผนกที่รับผิดชอบ</label>
+                  <label className="block text-slate-700 font-medium mb-1">แผนกที่รับผิดชอบ</label>
                   <select
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="ฝ่ายผลิต">ฝ่ายผลิต</option>
                     <option value="คลังสินค้า">คลังสินค้า</option>
@@ -329,36 +336,36 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ผู้ประเมินความเสี่ยง</label>
+                  <label className="block text-slate-700 font-medium mb-1">ผู้ประเมินความเสี่ยง</label>
                   <input
                     type="text"
                     placeholder="เช่น จป.วิชาชีพ"
                     value={assessor}
                     onChange={(e) => setAssessor(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">อันตรายที่อาจเกิดขึ้น (Hazard Description) *</label>
+                <label className="block text-slate-700 font-medium mb-1">อันตรายที่อาจเกิดขึ้น (Hazard Description) *</label>
                 <textarea
                   required
                   rows={2}
                   placeholder="เช่น สิ่งของหล่นใส่ร่าง สารเคมีกระเด็นเข้าตา"
                   value={hazard}
                   onChange={(e) => setHazard(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ระดับความเสี่ยงก่อนควบคุม</label>
+                  <label className="block text-slate-700 font-medium mb-1">ระดับความเสี่ยงก่อนควบคุม</label>
                   <select
                     value={riskBefore}
                     onChange={(e) => setRiskBefore(e.target.value as RiskLevel)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="สูงมาก">สูงมาก (Very High)</option>
                     <option value="สูง">สูง (High)</option>
@@ -368,11 +375,11 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">ระดับความเสี่ยงหลังควบคุม</label>
+                  <label className="block text-slate-700 font-medium mb-1">ระดับความเสี่ยงหลังควบคุม</label>
                   <select
                     value={riskAfter}
                     onChange={(e) => setRiskAfter(e.target.value as RiskLevel)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="ต่ำ">ต่ำ (Low)</option>
                     <option value="ปานกลาง">ปานกลาง (Medium)</option>
@@ -382,28 +389,28 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">มาตรการควบคุมความปลอดภัย (Control Measures) *</label>
+                <label className="block text-slate-700 font-medium mb-1">มาตรการควบคุมความปลอดภัย (Control Measures) *</label>
                 <textarea
                   required
                   rows={2}
                   placeholder="เช่น กำหนดสวม PPE สี่ชิ้น ตีเส้นกั้นเขต และทำ SOP"
                   value={controlMeasure}
                   onChange={(e) => setControlMeasure(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
-              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-800">
+              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold shadow-2xs"
                 >
                   {editingItem ? 'บันทึกการแก้ไข' : 'บันทึกความเสี่ยง'}
                 </button>
