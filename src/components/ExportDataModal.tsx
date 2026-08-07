@@ -236,11 +236,12 @@ export const ExportDataModal: React.FC<ExportDataModalProps> = ({
       },
       {
         title: '4. บันทึกอุบัติเหตุและอุบัติการณ์ (Accident & Incident)',
-        headers: ['รหัส', 'วันที่เกิดเหตุ', 'ฟลีท', 'พนักงานขับรถ', 'ทะเบียนรถ', 'สถานที่/จังหวัด', 'ประเภทอุบัติเหตุ', 'ความรุนแรง', 'ความรับผิด', 'มูลค่าเสียหาย (บาท)', 'สถานะ'],
+        headers: ['รหัส', 'วันที่เกิดเหตุ', 'ฟลีท', 'กลุ่มงาน', 'พนักงานขับรถ', 'ทะเบียนรถ', 'สถานที่/จังหวัด', 'ประเภทอุบัติเหตุ', 'ความรุนแรง', 'ความรับผิด', 'มูลค่าเสียหาย (บาท)', 'สถานะ'],
         rows: accidents.map(a => [
           { text: a.id, align: 'center' as const, isBold: true },
           { text: a.date, align: 'center' as const },
           a.fleet || a.department,
+          a.contactGroup || '-',
           a.driverName || '-',
           a.vehiclePlate || '-',
           `${a.location} ${a.province ? '(' + a.province + ')' : ''}`,

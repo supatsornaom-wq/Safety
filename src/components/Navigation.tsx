@@ -171,7 +171,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       <nav
         className={`${
           isMobileOpen ? 'block' : 'hidden'
-        } lg:block bg-white border border-slate-200 rounded-2xl p-4 shadow-sm lg:sticky lg:top-20 space-y-6 max-h-[calc(100vh-6rem)] overflow-y-auto`}
+        } lg:block bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-6 lg:sticky lg:top-24 max-h-[calc(100vh-7rem)] overflow-y-auto`}
       >
         {/* Sidebar Header Title */}
         <div className="pb-3 border-b border-slate-100 flex items-center justify-between">

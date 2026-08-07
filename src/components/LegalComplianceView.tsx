@@ -1078,6 +1078,16 @@ export const LegalComplianceView: React.FC<LegalComplianceViewProps> = ({
         onImportLegals={handleBatchImport}
       />
 
+      {/* AI Legal Summarizer Modal */}
+      <LegalSummarizerModal
+        isOpen={isSummarizerModalOpen}
+        onClose={() => setIsSummarizerModalOpen(false)}
+        existingLegals={legals}
+        onAddLegal={(newLegal) => {
+          onAddLegal(newLegal);
+        }}
+      />
+
       {/* Custom Confirmation Modal for Deletion */}
       {deleteConfirmItem && (
         <div className="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">

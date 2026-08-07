@@ -8,7 +8,8 @@ import {
   CalendarRange,
   AlertTriangle,
   Award,
-  LogOut
+  LogOut,
+  Briefcase
 } from 'lucide-react';
 import { calculateSafeWorkingDaysStats } from '../utils/dateUtils';
 import { AccidentRecord } from '../types';
@@ -16,6 +17,8 @@ import { AccidentRecord } from '../types';
 interface HeaderProps {
   selectedMonth: string;
   setSelectedMonth: (month: string) => void;
+  selectedGroup?: string;
+  setSelectedGroup?: (group: string) => void;
   onOpenExportModal: () => void;
   totalLTI: number;
   totalNLTI: number;
@@ -26,6 +29,8 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   selectedMonth,
   setSelectedMonth,
+  selectedGroup = 'ALL',
+  setSelectedGroup,
   onOpenExportModal,
   totalLTI,
   totalNLTI,
@@ -44,11 +49,21 @@ export const Header: React.FC<HeaderProps> = ({
   } else if (selectedMonth.length === 4) {
     currentYear = selectedMonth;
     currentMonth = 'ALL';
+  } else if (selectedMonth.startsWith('ALL-')) {
+    currentYear = 'ALL';
+    currentMonth = selectedMonth.split('-')[1];
   } else if (selectedMonth.includes('-')) {
     const parts = selectedMonth.split('-');
     currentYear = parts[0];
     currentMonth = parts[1];
   }
+
+  const groupOptions = [
+    { value: 'ALL', label: '📦 ทุกกลุ่มงาน' },
+    { value: 'กลุ่มงาน OR-ปขธ.ร.1.4.2566 น้ำมันใสภาคเหนือ', label: 'กลุ่มงาน OR-ปขธ.ร.1.4.2566 น้ำมันใสภาคเหนือ' },
+    { value: 'กลุ่มงาน OR-ปขธ.ร.1.19.2566 น้ำมันใสภาคใต้', label: 'กลุ่มงาน OR-ปขธ.ร.1.19.2566 น้ำมันใสภาคใต้' },
+    { value: 'กลุ่มงาน OR-ปขธ.ร.1.22.2566 น้ำมันอากาศยานภาคภาคใต้', label: 'กลุ่มงาน OR-ปขธ.ร.1.22.2566 น้ำมันอากาศยานภาคภาคใต้' },
+  ];
 
   const yearOptions = [
     { value: 'ALL', label: '📊 ทุกปี (2024 - 2026)' },
@@ -75,7 +90,11 @@ export const Header: React.FC<HeaderProps> = ({
 
   const handleYearChange = (newYear: string) => {
     if (newYear === 'ALL') {
-      setSelectedMonth('ALL');
+      if (currentMonth === 'ALL') {
+        setSelectedMonth('ALL');
+      } else {
+        setSelectedMonth(`ALL-${currentMonth}`);
+      }
     } else if (currentMonth === 'ALL') {
       setSelectedMonth(newYear);
     } else {
@@ -91,13 +110,16 @@ export const Header: React.FC<HeaderProps> = ({
         setSelectedMonth(currentYear);
       }
     } else {
-      const activeYear = currentYear === 'ALL' ? '2026' : currentYear;
-      setSelectedMonth(`${activeYear}-${newMonth}`);
+      if (currentYear === 'ALL') {
+        setSelectedMonth(`ALL-${newMonth}`);
+      } else {
+        setSelectedMonth(`${currentYear}-${newMonth}`);
+      }
     }
   };
 
   return (
-    <header className="bg-white text-slate-900 border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <header className="bg-white/95 backdrop-blur-md text-slate-900 border-b border-slate-200 sticky top-0 z-40 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           
@@ -153,8 +175,28 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* Separated Year & Month Filters */}
-            <div className="flex items-center space-x-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200">
+            {/* Separated Filters: Group, Year & Month */}
+            <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200">
+              {/* Work Group Selector Button / Dropdown */}
+              {setSelectedGroup && (
+                <div className="relative flex items-center bg-white border border-slate-200/80 rounded-lg px-2.5 py-1 shadow-2xs hover:border-purple-400 transition-all max-w-[200px] sm:max-w-[280px]">
+                  <Briefcase className="w-4 h-4 text-purple-600 mr-1.5 shrink-0" />
+                  <span className="text-[11px] text-slate-500 font-semibold mr-1 hidden sm:inline shrink-0">กลุ่มงาน:</span>
+                  <select
+                    value={selectedGroup}
+                    onChange={(e) => setSelectedGroup(e.target.value)}
+                    className="bg-transparent text-xs text-slate-900 font-bold focus:outline-none cursor-pointer pr-1 truncate w-full"
+                    title="เลือกกลุ่มงาน"
+                  >
+                    {groupOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value} className="bg-white text-slate-800 font-medium">
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* Year Selector Button / Dropdown */}
               <div className="relative flex items-center bg-white border border-slate-200/80 rounded-lg px-2.5 py-1 shadow-2xs hover:border-emerald-400 transition-all">
                 <CalendarDays className="w-4 h-4 text-emerald-600 mr-1.5 shrink-0" />

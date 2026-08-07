@@ -35,6 +35,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
+  const [selectedGroup, setSelectedGroup] = useState<string>('ALL');
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
 
   // State
@@ -266,6 +267,8 @@ export default function App() {
       <Header
         selectedMonth={selectedMonth}
         setSelectedMonth={setSelectedMonth}
+        selectedGroup={selectedGroup}
+        setSelectedGroup={setSelectedGroup}
         onOpenExportModal={() => setIsExportModalOpen(true)}
         totalLTI={totalLTI}
         totalNLTI={totalNLTI}
@@ -288,6 +291,7 @@ export default function App() {
           {activeTab === 'dashboard' && (
             <DashboardView
               selectedMonth={selectedMonth}
+              selectedGroup={selectedGroup}
               accidents={accidents}
               nearMisses={nearMisses}
               inspections={inspections}
@@ -353,6 +357,7 @@ export default function App() {
           {activeTab === 'accident_incident' && (
             <AccidentIncidentView
               selectedMonth={selectedMonth}
+              selectedGroup={selectedGroup}
               accidents={accidents}
               onAddAccident={handleAddAccident}
               onUpdateAccident={handleUpdateAccident}

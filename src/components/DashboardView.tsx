@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -47,6 +47,7 @@ import { calculateSafeWorkingDaysStats } from '../utils/dateUtils';
 
 interface DashboardViewProps {
   selectedMonth: string;
+  selectedGroup?: string;
   accidents: AccidentRecord[];
   nearMisses: NearMissRecord[];
   inspections: SafetyInspection[];
@@ -58,6 +59,7 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   selectedMonth,
+  selectedGroup = 'ALL',
   accidents,
   nearMisses,
   inspections,
@@ -66,32 +68,68 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   legals,
   trainings = [],
 }) => {
-  // Filter helper based on selectedMonth ('ALL', '2026', '2025', '2024', or 'YYYY-MM')
-  const isYearOnly = selectedMonth.length === 4;
+  // Filter helper based on selectedMonth ('ALL', '2026', '2025', '2024', or 'YYYY-MM' or 'ALL-MM')
+  let filterYear = 'ALL';
+  let filterMonth = 'ALL';
 
-  const filteredAccidents = selectedMonth === 'ALL'
-    ? accidents
-    : isYearOnly
-    ? accidents.filter(a => a.month.startsWith(selectedMonth))
-    : accidents.filter(a => a.month === selectedMonth);
+  if (selectedMonth === 'ALL') {
+    filterYear = 'ALL';
+    filterMonth = 'ALL';
+  } else if (selectedMonth.length === 4) {
+    filterYear = selectedMonth;
+    filterMonth = 'ALL';
+  } else if (selectedMonth.startsWith('ALL-')) {
+    filterYear = 'ALL';
+    filterMonth = selectedMonth.split('-')[1];
+  } else if (selectedMonth.includes('-')) {
+    const parts = selectedMonth.split('-');
+    filterYear = parts[0];
+    filterMonth = parts[1];
+  }
 
-  const filteredNearMisses = selectedMonth === 'ALL'
-    ? nearMisses
-    : isYearOnly
-    ? nearMisses.filter(n => n.month.startsWith(selectedMonth))
-    : nearMisses.filter(n => n.month === selectedMonth);
+  // Filter function for work groups
+  const isGroupMatched = (recordGroup?: string, recordFleet?: string) => {
+    if (!selectedGroup || selectedGroup === 'ALL') return true;
+    const g = (recordGroup || '').toLowerCase();
+    const f = (recordFleet || '').toLowerCase();
+    const sg = selectedGroup.toLowerCase();
 
-  const filteredInspections = selectedMonth === 'ALL'
-    ? inspections
-    : isYearOnly
-    ? inspections.filter(i => i.month.startsWith(selectedMonth))
-    : inspections.filter(i => i.month === selectedMonth);
+    if (g.includes(sg) || sg.includes(g)) return true;
 
-  const filteredTrainings = selectedMonth === 'ALL'
-    ? trainings
-    : isYearOnly
-    ? trainings.filter(t => t.trainingDate.startsWith(selectedMonth))
-    : trainings.filter(t => t.trainingDate.startsWith(selectedMonth));
+    if (sg.includes('1.4.2566') || sg.includes('น้ำมันใสภาคเหนือ')) {
+      return g.includes('1.4.2566') || g.includes('north') || g.includes('น้ำมันใสภาคเหนือ') || f.includes('สระบุรี');
+    }
+    if (sg.includes('1.19.2566') || sg.includes('น้ำมันใสภาคใต้')) {
+      return g.includes('1.19.2566') || g.includes('clean') || g.includes('น้ำมันใสภาคใต้') || f.includes('สุราษฎร์') || f.includes('สงขลา');
+    }
+    if (sg.includes('1.22.2566') || sg.includes('น้ำมันอากาศยาน')) {
+      return g.includes('1.22.2566') || g.includes('avia') || g.includes('อากาศยาน');
+    }
+
+    return false;
+  };
+
+  // Filter function for any item with a month string (e.g. "2026-03") or date string (e.g. "2026-03-15")
+  const isDateOrMonthMatched = (dateOrMonth: string | undefined) => {
+    if (!dateOrMonth) return false;
+    const recYear = dateOrMonth.substring(0, 4);
+    let recMonth = '';
+    if (dateOrMonth.includes('-')) {
+      const parts = dateOrMonth.split('-');
+      if (parts.length >= 2) {
+        recMonth = parts[1];
+      }
+    }
+    const yearMatches = filterYear === 'ALL' || recYear === filterYear;
+    const monthMatches = filterMonth === 'ALL' || recMonth === filterMonth;
+
+    return yearMatches && monthMatches;
+  };
+
+  const filteredAccidents = accidents.filter(a => isDateOrMonthMatched(a.month) && isGroupMatched(a.contactGroup, a.fleet || a.department));
+  const filteredNearMisses = nearMisses.filter(n => isDateOrMonthMatched(n.month) && isGroupMatched(undefined, n.department));
+  const filteredInspections = inspections.filter(i => isDateOrMonthMatched(i.month) && isGroupMatched(undefined, i.department));
+  const filteredTrainings = trainings.filter(t => isDateOrMonthMatched(t.trainingDate) && isGroupMatched(undefined, t.department));
 
   // Key Counters
   const ltiCount = filteredAccidents.filter(a => a.severity === 'LTI').length;
@@ -154,17 +192,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }
 
   // 1. Data for Yearly Trend Chart / YoY Comparison
-  const activeYear = selectedMonth === 'ALL' ? 'ALL' : selectedMonth.substring(0, 4);
+  const activeYear = filterYear;
 
   let yearlyTrendData: any[] = [];
   if (activeYear === 'ALL') {
     // Show Year-over-Year comparison: 2024, 2025, 2026
     const yearList = ['2024', '2025', '2026'];
     yearlyTrendData = yearList.map(yr => {
-      const yrAccidents = accidents.filter(a => a.month.startsWith(yr));
+      const yrAccidents = accidents.filter(a => {
+        const recYear = a.month.substring(0, 4);
+        const recMonth = a.month.includes('-') ? a.month.split('-')[1] : '';
+        return recYear === yr && (filterMonth === 'ALL' || recMonth === filterMonth);
+      });
+      const yrNearMisses = nearMisses.filter(n => {
+        const recYear = n.month.substring(0, 4);
+        const recMonth = n.month.includes('-') ? n.month.split('-')[1] : '';
+        return recYear === yr && (filterMonth === 'ALL' || recMonth === filterMonth);
+      });
+
       const mLTI = yrAccidents.filter(a => a.severity === 'LTI').length;
       const mNLTI = yrAccidents.filter(a => a.severity === 'NLTI').length;
-      const mNearMiss = nearMisses.filter(n => n.month.startsWith(yr)).length;
+      const mNearMiss = yrNearMisses.length;
 
       return {
         name: `ปี ${parseInt(yr) + 543} (${yr})`,
@@ -241,38 +289,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   });
 
-  // 5. Data for 3 Fleets Trend Line Chart Comparison
-  let fleetTrendData: any[] = [];
-  if (activeYear === 'ALL') {
-    const years = ['2024', '2025', '2026'];
-    fleetTrendData = years.map(yr => {
-      const yrAccs = accidents.filter(a => a.month.startsWith(yr));
-      return {
-        name: `ปี ${parseInt(yr) + 543} (${yr})`,
-        'ฟลีทสระบุรี': yrAccs.filter(a => (a.fleet || a.department || '').includes('สระบุรี')).length,
-        'ฟลีทสุราษฎร์ธานี': yrAccs.filter(a => (a.fleet || a.department || '').includes('สุราษฎร์ธานี')).length,
-        'ฟลีทสงขลา': yrAccs.filter(a => (a.fleet || a.department || '').includes('สงขลา')).length,
-      };
+  // 5. Data for 3 Fleets Monthly Statistics Comparison Chart (สถิติรายเดือน 3 ฟลีท)
+  const monthsList = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+  const thaiMonthAbbrMap: { [key: string]: string } = {
+    '01': 'ม.ค.', '02': 'ก.พ.', '03': 'มี.ค.', '04': 'เม.ย.',
+    '05': 'พ.ค.', '06': 'มิ.ย.', '07': 'ก.ค.', '08': 'ส.ค.',
+    '09': 'ก.ย.', '10': 'ต.ค.', '11': 'พ.ย.', '12': 'ธ.ค.',
+  };
+
+  const fleetTrendData = monthsList.map(m => {
+    const mAccs = accidents.filter(a => {
+      if (!a.month) return false;
+      const recYear = a.month.substring(0, 4);
+      const recMonth = a.month.includes('-') ? a.month.split('-')[1] : '';
+      const yearMatches = filterYear === 'ALL' || recYear === filterYear;
+      const monthMatches = m === recMonth;
+      return yearMatches && monthMatches;
     });
-  } else {
-    const months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-    const thaiMonthAbbr: { [key: string]: string } = {
-      '01': 'ม.ค.', '02': 'ก.พ.', '03': 'มี.ค.', '04': 'เม.ย.',
-      '05': 'พ.ค.', '06': 'มิ.ย.', '07': 'ก.ค.', '08': 'ส.ค.',
-      '09': 'ก.ย.', '10': 'ต.ค.', '11': 'พ.ย.', '12': 'ธ.ค.',
+
+    const saraburiAccs = mAccs.filter(a => (a.fleet || a.department || '').includes('สระบุรี'));
+    const suratAccs = mAccs.filter(a => (a.fleet || a.department || '').includes('สุราษฎร์ธานี'));
+    const songkhlaAccs = mAccs.filter(a => (a.fleet || a.department || '').includes('สงขลา'));
+
+    return {
+      monthKey: m,
+      name: thaiMonthAbbrMap[m],
+      'ฟลีทสระบุรี': saraburiAccs.length,
+      'ฟลีทสุราษฎร์ธานี': suratAccs.length,
+      'ฟลีทสงขลา': songkhlaAccs.length,
     };
-    fleetTrendData = months.map(m => {
-      const mKey = `${activeYear}-${m}`;
-      const mAccs = accidents.filter(a => a.month === mKey);
-      return {
-        monthKey: mKey,
-        name: thaiMonthAbbr[m],
-        'ฟลีทสระบุรี': mAccs.filter(a => (a.fleet || a.department || '').includes('สระบุรี')).length,
-        'ฟลีทสุราษฎร์ธานี': mAccs.filter(a => (a.fleet || a.department || '').includes('สุราษฎร์ธานี')).length,
-        'ฟลีทสงขลา': mAccs.filter(a => (a.fleet || a.department || '').includes('สงขลา')).length,
-      };
-    });
-  }
+  });
 
   return (
     <div className="space-y-6 pb-12">
@@ -453,11 +499,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div>
               <h2 className="text-base font-bold text-slate-900 flex items-center">
                 <TrendingUp className="w-5 h-5 text-emerald-600 mr-2" />
-                {selectedMonth === 'ALL'
-                  ? 'เปรียบเทียบแนวโน้มสถิติอุบัติเหตุรายปี (2024 - 2026)'
-                  : isYearOnly
-                  ? `แนวโน้มสถิติอุบัติเหตุรายเดือน ปี ${parseInt(selectedMonth) + 543} (${selectedMonth})`
-                  : `แนวโน้มสถิติอุบัติเหตุรายเดือน ปี ${activeYear}`}
+                {filterYear === 'ALL'
+                  ? (filterMonth === 'ALL'
+                      ? 'เปรียบเทียบแนวโน้มสถิติอุบัติเหตุรายปี (2024 - 2026)'
+                      : `เปรียบเทียบแนวโน้มสถิติอุบัติเหตุประจำเดือน (${filterMonth}) ทุกปี`)
+                  : `แนวโน้มสถิติอุบัติเหตุรายเดือน ปี ${parseInt(filterYear) + 543} (${filterYear})`}
               </h2>
               <p className="text-xs text-slate-500">
                 เปรียบเทียบอุบัติเหตุถึงขั้นหยุดงาน (LTI), ไม่หยุดงาน (NLTI) และเหตุการณ์ Near Miss รายเดือน
@@ -571,7 +617,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
           </div>
           <span className="text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 px-3 py-1 rounded-full">
-            รวม {accidents.length} รายการอุบัติเหตุขนส่ง
+            รวม {filteredAccidents.length} รายการอุบัติเหตุขนส่ง
           </span>
         </div>
 
@@ -638,19 +684,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Fleet Monthly Trend Line Chart Comparison */}
-        <div className="pt-4 border-t border-slate-100 mt-2">
-          <div className="mb-3">
+        {/* Fleet Monthly Trend Comparison Chart */}
+        <div className="pt-4 border-t border-slate-100 mt-2 space-y-3">
+          <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center">
               <TrendingUp className="w-4 h-4 text-purple-600 mr-2" />
-              แนวโน้มสถิติการเกิดอุบัติเหตุเปรียบเทียบ 3 ฟลีท
+              แนวโน้ม สถิติอุบัติเหตุบริษัท ศิรินคร จำกัด 3 ฟลีท (สระบุรี, สุราษฎร์ธานี, สงขลา)
             </h3>
             <p className="text-xs text-slate-500">
-              เปรียบเทียบจำนวนการเกิดอุบัติเหตุรายเดือน/รายปี ระหว่าง ฟลีทสระบุรี, ฟลีทสุราษฎร์ธานี และ ฟลีทสงขลา
+              แนวโน้มสถิติรายเดือน ม.ค. - ธ.ค. ระหว่าง ฟลีทสระบุรี, ฟลีทสุราษฎร์ธานี และ ฟลีทสงขลา
             </p>
           </div>
 
-          <div className="h-64 w-full">
+          {/* Line Chart Display */}
+          <div className="h-68 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={fleetTrendData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
@@ -658,7 +705,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <YAxis stroke="#64748b" fontSize={12} allowDecimals={false} />
                 <Tooltip
                   contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '8px', color: '#0f172a', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
-                  formatter={(value: any, name: any) => [`${value} ครั้ง`, name]}
+                  formatter={(value: any, name: any) => [
+                    `${value.toLocaleString()} ครั้ง`,
+                    name
+                  ]}
                 />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
                 <Line

@@ -25,6 +25,7 @@ import { isDateMatchingSelection } from '../utils/dateUtils';
 
 interface AccidentIncidentViewProps {
   selectedMonth?: string;
+  selectedGroup?: string;
   accidents: AccidentRecord[];
   onAddAccident: (newAccident: AccidentRecord) => void;
   onUpdateAccident: (updatedAccident: AccidentRecord) => void;
@@ -33,6 +34,7 @@ interface AccidentIncidentViewProps {
 
 export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
   selectedMonth = 'ALL',
+  selectedGroup = 'ALL',
   accidents,
   onAddAccident,
   onUpdateAccident,
@@ -47,7 +49,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
   // Form State
   const [fleet, setFleet] = useState('สุราษฎร์ธานี');
   const [department, setDepartment] = useState('ฟลีทสุราษฎร์ธานี');
-  const [contactGroup, setContactGroup] = useState('STO/COD-AVIA-SOUTH');
+  const [contactGroup, setContactGroup] = useState('กลุ่มงาน OR-ปขธ.ร.1.19.2566 น้ำมันใสภาคใต้');
   const [driverName, setDriverName] = useState('');
   const [vehiclePlate, setVehiclePlate] = useState('');
   const [location, setLocation] = useState('');
@@ -79,6 +81,27 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
   const filteredAccidents = accidents.filter(a => {
     const matchMonth = isDateMatchingSelection(a.date, a.month, selectedMonth);
     const matchFleet = selectedFleet === 'ทั้งหมด' || (a.fleet || a.department).includes(selectedFleet);
+    
+    // Group matching
+    let matchGroup = true;
+    if (selectedGroup && selectedGroup !== 'ALL') {
+      const g = (a.contactGroup || '').toLowerCase();
+      const f = (a.fleet || a.department || '').toLowerCase();
+      const sg = selectedGroup.toLowerCase();
+      
+      if (g.includes(sg) || sg.includes(g)) {
+        matchGroup = true;
+      } else if (sg.includes('1.4.2566') || sg.includes('น้ำมันใสภาคเหนือ')) {
+        matchGroup = g.includes('1.4.2566') || g.includes('north') || g.includes('น้ำมันใสภาคเหนือ') || f.includes('สระบุรี');
+      } else if (sg.includes('1.19.2566') || sg.includes('น้ำมันใสภาคใต้')) {
+        matchGroup = g.includes('1.19.2566') || g.includes('clean') || g.includes('น้ำมันใสภาคใต้') || f.includes('สุราษฎร์') || f.includes('สงขลา');
+      } else if (sg.includes('1.22.2566') || sg.includes('น้ำมันอากาศยาน')) {
+        matchGroup = g.includes('1.22.2566') || g.includes('avia') || g.includes('อากาศยาน');
+      } else {
+        matchGroup = false;
+      }
+    }
+
     const searchLower = searchTerm.toLowerCase();
     const matchSearch = 
       a.description.toLowerCase().includes(searchLower) ||
@@ -87,10 +110,12 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
       (a.fleet && a.fleet.toLowerCase().includes(searchLower)) ||
       (a.driverName && a.driverName.toLowerCase().includes(searchLower)) ||
       (a.vehiclePlate && a.vehiclePlate.toLowerCase().includes(searchLower)) ||
+      (a.contactGroup && a.contactGroup.toLowerCase().includes(searchLower)) ||
       (a.province && a.province.toLowerCase().includes(searchLower)) ||
       (a.reportFileName && a.reportFileName.toLowerCase().includes(searchLower)) ||
       a.incidentType.toLowerCase().includes(searchLower);
-    return matchMonth && matchFleet && matchSearch;
+
+    return matchMonth && matchFleet && matchGroup && matchSearch;
   });
 
   const totalDamageCost = filteredAccidents.reduce((sum, a) => sum + (a.damageCost || 0), 0);
@@ -283,6 +308,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
       'รหัส',
       'วันที่เกิดเหตุ',
       'ฟลีท (Fleet)',
+      'กลุ่มงาน',
       'พนักงานขับรถ',
       'ทะเบียนรถ',
       'สถานที่เกิดเหตุ',
@@ -309,6 +335,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
         { text: a.id, align: 'center' as const, isBold: true },
         { text: a.date, align: 'center' as const },
         a.fleet || a.department,
+        a.contactGroup || '-',
         a.driverName || '-',
         a.vehiclePlate || '-',
         a.location,
@@ -335,7 +362,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
       'รายงานการเกิดอุบัติเหตุฟลีทขนส่ง (Fleet Transport Accident & Incident Report)',
       [
         {
-          title: 'รายการบันทึกอุบัติเหตุการขนส่งแยกรวมตามฟลีท',
+          title: 'รายการบันทึกอุบัติเหตุการขนส่งแยกรวมตามฟลีทและกลุ่มงาน',
           headers,
           rows,
         },
@@ -358,10 +385,10 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
         <div>
           <h2 className="text-lg font-bold text-slate-900 flex items-center">
             <Activity className="w-5 h-5 text-rose-600 mr-2" />
-            3. Fleet Accident & Incident (ทะเบียนบันทึกอุบัติเหตุขนส่งแยกตามฟลีท)
+            1. Accident & Incident (ทะเบียนบันทึกอุบัติเหตุและอุบัติการณ์)
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            บันทึกอุบัติเหตุขนส่งสินค้าวัตถุอันตราย แยกรายฟลีท (สระบุรี, สุราษฎร์ธานี, สงขลา) พนักงานขับรถ ทะเบียนรถ ผลการตัดสินความรับผิด และปริมาณน้ำมันรั่วไหล
+            บันทึกอุบัติเหตุขนส่งสินค้าวัตถุอันตราย แยกรายฟลีทและกลุ่มงาน (สระบุรี, สุราษฎร์ธานี, สงขลา) พนักงานขับรถ ทะเบียนรถ ผลการตัดสินความรับผิด และปริมาณน้ำมันรั่วไหล
           </p>
         </div>
 
@@ -451,7 +478,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left text-slate-700">
-            <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
+            <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200 sticky top-0 z-10">
               <tr>
                 <th className="py-3 px-3">วันที่ / รหัส</th>
                 <th className="py-3 px-3">ฟลีท / พขร. / ทะเบียน</th>
@@ -491,6 +518,11 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                     {item.vehiclePlate && (
                       <div className="text-[10px] font-mono text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 inline-block mt-1">
                         {item.vehiclePlate}
+                      </div>
+                    )}
+                    {item.contactGroup && (
+                      <div className="text-[10px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 mt-1 truncate max-w-[220px]" title={item.contactGroup}>
+                        🏢 {item.contactGroup}
                       </div>
                     )}
                   </td>
@@ -666,6 +698,20 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               
+              {/* Work Group Selection */}
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">กลุ่มงาน (Work Group) *</label>
+                <select
+                  value={contactGroup}
+                  onChange={(e) => setContactGroup(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-purple-500 font-semibold"
+                >
+                  <option value="กลุ่มงาน OR-ปขธ.ร.1.4.2566 น้ำมันใสภาคเหนือ">กลุ่มงาน OR-ปขธ.ร.1.4.2566 น้ำมันใสภาคเหนือ</option>
+                  <option value="กลุ่มงาน OR-ปขธ.ร.1.19.2566 น้ำมันใสภาคใต้">กลุ่มงาน OR-ปขธ.ร.1.19.2566 น้ำมันใสภาคใต้</option>
+                  <option value="กลุ่มงาน OR-ปขธ.ร.1.22.2566 น้ำมันอากาศยานภาคภาคใต้">กลุ่มงาน OR-ปขธ.ร.1.22.2566 น้ำมันอากาศยานภาคภาคใต้</option>
+                </select>
+              </div>
+
               {/* Fleet & Driver info */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
