@@ -17,11 +17,21 @@ import {
   FileText,
   Upload,
   Download,
-  X
+  X,
+  ChevronRight,
+  ArrowLeft,
+  ShieldAlert,
+  Scale,
+  Layers,
+  FolderOpen,
+  Eye,
+  Info,
+  Coins
 } from 'lucide-react';
 import { AccidentRecord, InjurySeverity, StatusType } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
 import { isDateMatchingSelection } from '../utils/dateUtils';
+import { openAccidentPdfWindow } from '../utils/pdfGenerator';
 
 interface AccidentIncidentViewProps {
   selectedMonth?: string;
@@ -42,8 +52,10 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFleet, setSelectedFleet] = useState<string>('ทั้งหมด');
+  const [activeTopic, setActiveTopic] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AccidentRecord | null>(null);
+  const [detailModalItem, setDetailModalItem] = useState<AccidentRecord | null>(null);
   const [deleteConfirmItem, setDeleteConfirmItem] = useState<AccidentRecord | null>(null);
 
   // Form State
@@ -120,6 +132,88 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
 
   const totalDamageCost = filteredAccidents.reduce((sum, a) => sum + (a.damageCost || 0), 0);
   const totalFuelLeak = filteredAccidents.reduce((sum, a) => sum + (a.fuelLeakLiters || 0), 0);
+
+  // Topic Details and Statistics
+  const topicTitles: Record<string, { title: string; badge: string; desc: string }> = {
+    ALL: { title: 'รายงานอุบัติเหตุและอุบัติการณ์ทั้งหมด', badge: 'ทั้งหมด', desc: 'แสดงรายการอุบัติเหตุทั้งหมดตามฟิลเตอร์การค้นหา' },
+    FLEET_สระบุรี: { title: 'รายงานอุบัติเหตุ - ฟลีทสระบุรี', badge: 'ฟลีทสระบุรี', desc: 'ทะเบียนบันทึกอุบัติเหตุและอุบัติการณ์เฉพาะฟลีทสระบุรี' },
+    FLEET_สุราษฎร์ธานี: { title: 'รายงานอุบัติเหตุ - ฟลีทสุราษฎร์ธานี', badge: 'ฟลีทสุราษฎร์ธานี', desc: 'ทะเบียนบันทึกอุบัติเหตุและอุบัติการณ์เฉพาะฟลีทสุราษฎร์ธานี' },
+    FLEET_สงขลา: { title: 'รายงานอุบัติเหตุ - ฟลีทสงขลา', badge: 'ฟลีทสงขลา', desc: 'ทะเบียนบันทึกอุบัติเหตุและอุบัติการณ์เฉพาะฟลีทสงขลา' },
+    SEVERITY_LTI: { title: 'รายงานอุบัติเหตุขั้นหยุดงาน (LTI - Lost Time Injury)', badge: 'LTI (หยุดงาน)', desc: 'รายการอุบัติเหตุที่มีการสูญเสียวันทำงาน' },
+    SEVERITY_NLTI: { title: 'รายงานอุบัติเหตุไม่หยุดงาน (NLTI - Non-Lost Time Injury)', badge: 'NLTI (ไม่หยุดงาน)', desc: 'รายการอุบัติเหตุที่ไม่สูญเสียวันทำงาน' },
+    FAULT_ฝ่ายถูก: { title: 'รายงานกรณีฝ่ายถูก (คู่กรณีเป็นฝ่ายผิด)', badge: 'ฝ่ายถูก', desc: 'รายการอุบัติเหตุที่พนักงานขนส่งเป็นฝ่ายถูก' },
+    FAULT_ฝ่ายผิด: { title: 'รายงานกรณีฝ่ายผิด (ผู้ขนส่งเป็นฝ่ายผิด)', badge: 'ฝ่ายผิด', desc: 'รายการอุบัติเหตุที่พนักงานขนส่งเป็นฝ่ายผิด' },
+    FAULT_ประมาทร่วม: { title: 'รายงานกรณีประมาทร่วม', badge: 'ประมาทร่วม', desc: 'รายการอุบัติเหตุที่ผลตัดสินสรุปเป็นประมาทร่วม' },
+    FUEL_LEAK: { title: 'รายงานอุบัติเหตุที่มีน้ำมันรั่วไหล', badge: 'น้ำมันรั่วไหล', desc: 'รายการอุบัติเหตุที่มีน้ำมันรั่วไหลสู่สิ่งแวดล้อม' },
+  };
+
+  const saraburi = filteredAccidents.filter(a => (a.fleet || a.department).includes('สระบุรี'));
+  const surat = filteredAccidents.filter(a => (a.fleet || a.department).includes('สุราษฎร์'));
+  const songkhla = filteredAccidents.filter(a => (a.fleet || a.department).includes('สงขลา'));
+
+  const ltiList = filteredAccidents.filter(a => a.severity === 'LTI');
+  const nltiList = filteredAccidents.filter(a => a.severity === 'NLTI');
+
+  const faultRight = filteredAccidents.filter(a => a.faultStatus === 'ฝ่ายถูก');
+  const faultWrong = filteredAccidents.filter(a => a.faultStatus === 'ฝ่ายผิด');
+  const faultJoint = filteredAccidents.filter(a => a.faultStatus === 'ประมาทร่วม');
+
+  const fuelLeakList = filteredAccidents.filter(a => (a.fuelLeakLiters || 0) > 0);
+
+  const topicStats = {
+    saraburiCount: saraburi.length,
+    saraburiDamage: saraburi.reduce((sum, a) => sum + (a.damageCost || 0), 0),
+    saraburiLti: saraburi.filter(a => a.severity === 'LTI').length,
+
+    suratCount: surat.length,
+    suratDamage: surat.reduce((sum, a) => sum + (a.damageCost || 0), 0),
+    suratLti: surat.filter(a => a.severity === 'LTI').length,
+
+    songkhlaCount: songkhla.length,
+    songkhlaDamage: songkhla.reduce((sum, a) => sum + (a.damageCost || 0), 0),
+    songkhlaLti: songkhla.filter(a => a.severity === 'LTI').length,
+
+    ltiCount: ltiList.length,
+    ltiDays: ltiList.reduce((sum, a) => sum + (a.lostDays || 0), 0),
+
+    nltiCount: nltiList.length,
+
+    faultRightCount: faultRight.length,
+    faultWrongCount: faultWrong.length,
+    faultJointCount: faultJoint.length,
+
+    fuelLeakCount: fuelLeakList.length,
+    fuelLeakTotalLiters: fuelLeakList.reduce((sum, a) => sum + (a.fuelLeakLiters || 0), 0),
+
+    totalRecords: filteredAccidents.length,
+  };
+
+  const displayedAccidents = filteredAccidents.filter(a => {
+    if (!activeTopic || activeTopic === 'ALL') return true;
+    if (activeTopic.startsWith('FLEET_')) {
+      const fName = activeTopic.replace('FLEET_', '');
+      return (a.fleet || a.department).includes(fName);
+    }
+    if (activeTopic === 'SEVERITY_LTI') return a.severity === 'LTI';
+    if (activeTopic === 'SEVERITY_NLTI') return a.severity === 'NLTI';
+    if (activeTopic === 'FAULT_ฝ่ายถูก') return a.faultStatus === 'ฝ่ายถูก';
+    if (activeTopic === 'FAULT_ฝ่ายผิด') return a.faultStatus === 'ฝ่ายผิด';
+    if (activeTopic === 'FAULT_ประมาทร่วม') return a.faultStatus === 'ประมาทร่วม';
+    if (activeTopic === 'FUEL_LEAK') return (a.fuelLeakLiters || 0) > 0;
+    return true;
+  });
+
+  // Sort chronologically: newest date first to oldest case last
+  const sortedDisplayedAccidents = [...displayedAccidents].sort((a, b) => {
+    const dateA = a.date || '';
+    const dateB = b.date || '';
+    if (dateA !== dateB) {
+      return dateB.localeCompare(dateA); // newest date first
+    }
+    const timeA = a.timeOfDay || '';
+    const timeB = b.timeOfDay || '';
+    return timeB.localeCompare(timeA);
+  });
 
   const handleOpenAdd = () => {
     setEditingItem(null);
@@ -381,43 +475,31 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
     <div className="space-y-6">
       
       {/* Header Banner */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 flex items-center">
-            <Activity className="w-5 h-5 text-rose-600 mr-2" />
+      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 rounded-2xl p-5 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-80 h-80 bg-rose-500/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
+        <div className="relative z-10">
+          <h2 className="text-lg font-bold text-white flex items-center">
+            <Activity className="w-5 h-5 text-rose-400 mr-2 animate-pulse" />
             1. Accident & Incident (ทะเบียนบันทึกอุบัติเหตุและอุบัติการณ์)
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-300 mt-1 max-w-2xl">
             บันทึกอุบัติเหตุขนส่งสินค้าวัตถุอันตราย แยกรายฟลีทและกลุ่มงาน (สระบุรี, สุราษฎร์ธานี, สงขลา) พนักงานขับรถ ทะเบียนรถ ผลการตัดสินความรับผิด และปริมาณน้ำมันรั่วไหล
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {totalFuelLeak > 0 && (
-            <div className="bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5">
-              <Droplets className="w-3.5 h-3.5 text-amber-600" />
-              <span className="text-slate-600">น้ำมันรั่วไหลรวม: </span>
-              <span className="font-bold text-amber-700">{totalFuelLeak.toLocaleString()} ลิตร</span>
-            </div>
-          )}
-
-          <div className="bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg text-xs">
-            <span className="text-slate-600">เสียหายรวม: </span>
-            <span className="font-bold text-rose-600 ml-1">{totalDamageCost.toLocaleString()} บาท</span>
-          </div>
-
+        <div className="flex flex-wrap items-center gap-3 relative z-10">
           <button
             onClick={handleExportExcel}
-            className="inline-flex items-center space-x-1.5 bg-white hover:bg-slate-50 text-emerald-700 border border-emerald-300 text-xs font-semibold px-3 py-2 rounded-lg transition-colors cursor-pointer shadow-2xs"
+            className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400 text-xs font-bold px-3.5 py-2 rounded-xl transition-all cursor-pointer shadow-sm hover:scale-105"
             title="ส่งออกรายงานอุบัติเหตุเป็นไฟล์ Excel"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-100" />
             <span>ส่งออก Excel</span>
           </button>
 
           <button
             onClick={handleOpenAdd}
-            className="inline-flex items-center space-x-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors shadow-xs cursor-pointer"
+            className="inline-flex items-center space-x-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-md cursor-pointer hover:scale-105"
           >
             <Plus className="w-4 h-4" />
             <span>บันทึกอุบัติเหตุใหม่</span>
@@ -425,256 +507,266 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
         </div>
       </div>
 
-      {/* Fleet Filter Tabs */}
-      <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 border-b border-slate-200">
-        <div className="flex items-center space-x-2">
-          <Truck className="w-4 h-4 text-sky-600 shrink-0 ml-1" />
-          <span className="text-xs font-semibold text-slate-700 mr-2 shrink-0">เลือกฟลีท:</span>
-          <div className="flex space-x-1">
-            {fleetList.map((f) => {
-              const count = f === 'ทั้งหมด' 
-                ? accidents.length 
-                : accidents.filter(a => (a.fleet || a.department).includes(f)).length;
-              return (
-                <button
-                  key={f}
-                  onClick={() => setSelectedFleet(f)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center space-x-1.5 ${
-                    selectedFleet === f
-                      ? 'bg-sky-600 text-white font-bold shadow-2xs'
-                      : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                >
-                  <span>{f === 'ทั้งหมด' ? 'ทุกฟลีท' : `ฟลีท${f}`}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                    selectedFleet === f ? 'bg-sky-700 text-white' : 'bg-slate-100 text-sky-700'
-                  }`}>
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
+      {/* Vibrant Colorful Summary KPI Cards Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        {/* Card 1: Total Accidents */}
+        <div className="bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 rounded-2xl p-4 text-white shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full blur-xl -mr-4 -mt-4 pointer-events-none group-hover:scale-125 transition-transform"></div>
+          <div className="flex items-center justify-between relative z-10">
+            <span className="text-xs font-bold text-sky-100 uppercase tracking-wider">อุบัติเหตุรวม</span>
+            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30">
+              <Activity className="w-5 h-5 text-white" />
+            </div>
+          </div>
+          <div className="mt-2 relative z-10">
+            <h3 className="text-2xl font-black text-white tracking-tight">{filteredAccidents.length} <span className="text-xs font-semibold text-sky-200">เคส</span></h3>
+            <div className="mt-1 flex items-center text-[10px] text-sky-100 font-medium">
+              <span className="bg-white/20 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20">
+                สระบุรี {topicStats.saraburiCount} | สุราษฎร์ {topicStats.suratCount} | สงขลา {topicStats.songkhlaCount}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="relative w-64 shrink-0">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            placeholder="ค้นหา พขร., ทะเบียน, จังหวัด..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500 shadow-2xs"
-          />
+        {/* Card 2: LTI */}
+        <div className="bg-gradient-to-br from-rose-600 via-red-600 to-pink-600 rounded-2xl p-4 text-white shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full blur-xl -mr-4 -mt-4 pointer-events-none group-hover:scale-125 transition-transform"></div>
+          <div className="flex items-center justify-between relative z-10">
+            <span className="text-xs font-bold text-rose-100 uppercase tracking-wider">ถึงขั้นหยุดงาน (LTI)</span>
+            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30">
+              <ShieldAlert className="w-5 h-5 text-white" />
+            </div>
+          </div>
+          <div className="mt-2 relative z-10">
+            <h3 className="text-2xl font-black text-white tracking-tight">{topicStats.ltiCount} <span className="text-xs font-semibold text-rose-200">เคส</span></h3>
+            <div className="mt-1 flex items-center text-[10px] text-rose-100 font-bold">
+              <span className="bg-white/20 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20">
+                วันหยุดงานรวม {topicStats.ltiDays} วัน
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3: NLTI */}
+        <div className="bg-gradient-to-br from-amber-500 via-orange-500 to-yellow-500 rounded-2xl p-4 text-white shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full blur-xl -mr-4 -mt-4 pointer-events-none group-hover:scale-125 transition-transform"></div>
+          <div className="flex items-center justify-between relative z-10">
+            <span className="text-xs font-bold text-amber-100 uppercase tracking-wider">ไม่หยุดงาน (NLTI)</span>
+            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30">
+              <AlertOctagon className="w-5 h-5 text-white" />
+            </div>
+          </div>
+          <div className="mt-2 relative z-10">
+            <h3 className="text-2xl font-black text-white tracking-tight">{topicStats.nltiCount} <span className="text-xs font-semibold text-amber-100">เคส</span></h3>
+            <div className="mt-1 flex items-center text-[10px] text-amber-100 font-medium">
+              <span className="bg-white/20 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20">
+                ปฐมพยาบาล / ทำงานต่อได้
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 4: Property Damage Cost */}
+        <div className="bg-gradient-to-br from-purple-700 via-violet-600 to-fuchsia-600 rounded-2xl p-4 text-white shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full blur-xl -mr-4 -mt-4 pointer-events-none group-hover:scale-125 transition-transform"></div>
+          <div className="flex items-center justify-between relative z-10">
+            <span className="text-xs font-bold text-purple-100 uppercase tracking-wider">มูลค่าเสียหายรวม</span>
+            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30">
+              <Coins className="w-5 h-5 text-amber-300" />
+            </div>
+          </div>
+          <div className="mt-2 relative z-10">
+            <h3 className="text-2xl font-black text-amber-200 tracking-tight">{totalDamageCost.toLocaleString()} <span className="text-xs font-bold text-purple-100">บาท</span></h3>
+            <div className="mt-1 flex items-center text-[10px] text-purple-100 font-medium">
+              <span className="bg-white/20 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20">
+                เฉลี่ย {filteredAccidents.length > 0 ? Math.round(totalDamageCost / filteredAccidents.length).toLocaleString() : 0} ฿/เคส
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 5: Fuel Leak */}
+        <div className="bg-gradient-to-br from-teal-600 via-emerald-600 to-cyan-600 rounded-2xl p-4 text-white shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 relative overflow-hidden group col-span-2 sm:col-span-1">
+          <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full blur-xl -mr-4 -mt-4 pointer-events-none group-hover:scale-125 transition-transform"></div>
+          <div className="flex items-center justify-between relative z-10">
+            <span className="text-xs font-bold text-teal-100 uppercase tracking-wider">น้ำมันรั่วไหลรวม</span>
+            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30">
+              <Droplets className="w-5 h-5 text-cyan-200" />
+            </div>
+          </div>
+          <div className="mt-2 relative z-10">
+            <h3 className="text-2xl font-black text-cyan-100 tracking-tight">{totalFuelLeak.toLocaleString()} <span className="text-xs font-semibold text-teal-100">ลิตร</span></h3>
+            <div className="mt-1 flex items-center text-[10px] text-teal-100 font-medium">
+              <span className="bg-white/20 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20">
+                พบรั่วไหล {fuelLeakList.length} รายการ
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Accident Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-        <div className="p-3 border-b border-slate-200 flex justify-between items-center text-xs text-slate-500">
-          <span>แสดงรายการอุบัติเหตุ ({filteredAccidents.length} รายการ)</span>
-          <span className="text-[11px] text-slate-400">ข้อมูลเชื่อมโยง Google Sheets และ Excel</span>
+      <div className="space-y-4">
+        {/* Fleet Filter Tabs & Search Bar */}
+        <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 border-b border-slate-200">
+          <div className="flex items-center space-x-2">
+            <Truck className="w-4 h-4 text-sky-600 shrink-0 ml-1" />
+            <span className="text-xs font-bold text-slate-800 mr-1 shrink-0">เลือกฟลีท:</span>
+            <div className="flex space-x-1.5">
+              {fleetList.map((f) => {
+                const count = f === 'ทั้งหมด' 
+                  ? accidents.length 
+                  : accidents.filter(a => (a.fleet || a.department).includes(f)).length;
+
+                // Vibrant styles per fleet
+                let activeStyle = 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white font-bold shadow-md shadow-sky-600/20';
+                if (f === 'สระบุรี') activeStyle = 'bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold shadow-md shadow-blue-500/20';
+                if (f === 'สุราษฎร์ธานี') activeStyle = 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold shadow-md shadow-emerald-500/20';
+                if (f === 'สงขลา') activeStyle = 'bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold shadow-md shadow-purple-500/20';
+
+                return (
+                  <button
+                    key={f}
+                    onClick={() => setSelectedFleet(f)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs transition-all cursor-pointer flex items-center space-x-2 ${
+                      selectedFleet === f
+                        ? activeStyle
+                        : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 font-medium'
+                    }`}
+                  >
+                    <span>{f === 'ทั้งหมด' ? 'ทุกฟลีท' : `ฟลีท${f}`}</span>
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                      selectedFleet === f ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200'
+                    }`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="relative w-64 shrink-0">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              placeholder="ค้นหา พขร., ทะเบียน, จังหวัด..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500 shadow-2xs"
+            />
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-slate-700">
-            <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200 sticky top-0 z-10">
-              <tr>
-                <th className="py-3 px-3">วันที่ / รหัส</th>
-                <th className="py-3 px-3">ฟลีท / พขร. / ทะเบียน</th>
-                <th className="py-3 px-3">สถานที่ / จังหวัด</th>
-                <th className="py-3 px-3 text-center">ความรับผิด</th>
-                <th className="py-3 px-3 text-center">ระดับความรุนแรง</th>
-                <th className="py-3 px-3 text-right">เสียหาย / น้ำมันรั่ว</th>
-                <th className="py-3 px-4">รายละเอียด & สาเหตุ (Root Cause)</th>
-                <th className="py-3 px-4">มาตรการแก้ไขป้องกัน (CAPA)</th>
-                <th className="py-3 px-3 text-center">รายงานสอบสวน</th>
-                <th className="py-3 px-3 text-center">สถานะ</th>
-                <th className="py-3 px-3 text-center">จัดการ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {filteredAccidents.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3 px-3 font-mono font-medium text-slate-900 whitespace-nowrap">
-                    <div className="text-slate-800">{item.date}</div>
-                    <div className="text-[10px] text-slate-400">{item.id}</div>
-                    {item.timeOfDay && (
-                      <div className="text-[10px] text-sky-600 font-mono">⏰ {item.timeOfDay} น.</div>
-                    )}
-                  </td>
+        {/* Detailed Accident Table */}
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+          <div className="p-3 border-b border-slate-200 flex justify-between items-center text-xs text-slate-500">
+            <span>แสดงรายการอุบัติเหตุเรียงจากล่าสุดไปหาเคสแรก (รวม {sortedDisplayedAccidents.length} รายการ)</span>
+            <span className="text-[11px] text-slate-400">คลิกที่แถวตัวหนังสือเพื่อเปิดกล่องแก้ไข หรือกดปุ่มดูรายละเอียด (PDF) เพื่อเปิดไฟล์ PDF</span>
+          </div>
 
-                  <td className="py-3 px-3 text-slate-800">
-                    <div className="font-bold text-sky-700 flex items-center gap-1">
-                      <Truck className="w-3 h-3 text-sky-600 shrink-0" />
-                      <span>ฟลีท{item.fleet || item.department.replace('ฟลีท', '')}</span>
-                    </div>
-                    {item.driverName && (
-                      <div className="text-[11px] text-slate-700 font-medium mt-0.5 flex items-center gap-1">
-                        <User className="w-3 h-3 text-slate-400 shrink-0" />
-                        <span>{item.driverName}</span>
-                      </div>
-                    )}
-                    {item.vehiclePlate && (
-                      <div className="text-[10px] font-mono text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 inline-block mt-1">
-                        {item.vehiclePlate}
-                      </div>
-                    )}
-                    {item.contactGroup && (
-                      <div className="text-[10px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 mt-1 truncate max-w-[220px]" title={item.contactGroup}>
-                        🏢 {item.contactGroup}
-                      </div>
-                    )}
-                  </td>
-
-                  <td className="py-3 px-3 text-slate-700 max-w-[150px]">
-                    <div className="font-medium text-slate-900 flex items-start gap-1">
-                      <MapPin className="w-3 h-3 text-rose-500 shrink-0 mt-0.5" />
-                      <span>{item.location}</span>
-                    </div>
-                    {item.province && (
-                      <div className="text-[10px] text-slate-500 ml-4 font-semibold">
-                        จ.{item.province}
-                      </div>
-                    )}
-                  </td>
-
-                  <td className="py-3 px-3 text-center whitespace-nowrap">
-                    {item.faultStatus === 'ฝ่ายถูก' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                        ฝ่ายถูก (คู่กรณีผิด)
-                      </span>
-                    ) : item.faultStatus === 'ฝ่ายผิด' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                        ฝ่ายผิด
-                      </span>
-                    ) : item.faultStatus === 'ประมาทร่วม' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                        ประมาทร่วม
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-slate-400">-</span>
-                    )}
-                  </td>
-
-                  <td className="py-3 px-3 text-center whitespace-nowrap">
-                    {item.severity === 'LTI' ? (
-                      <div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                          LTI (หยุดงาน)
-                        </span>
-                        <div className="text-[10px] text-rose-600 font-bold mt-1">
-                          หยุด {item.lostDays} วัน
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left text-slate-700">
+              <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200 sticky top-0 z-10">
+                <tr>
+                  <th className="py-3 px-3">1. วันที่ / เวลา / รหัส</th>
+                  <th className="py-3 px-3">2. ฟลีท / พขร. / ทะเบียน</th>
+                  <th className="py-3 px-3">3. กลุ่มงาน (WORK GROUP)</th>
+                  <th className="py-3 px-3">4. สถานที่ / จังหวัด</th>
+                  <th className="py-3 px-3 text-center">5. รายละเอียดข้อมูล</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {sortedDisplayedAccidents.map((item) => (
+                  <tr 
+                    key={item.id} 
+                    onClick={() => handleOpenEdit(item)}
+                    className="hover:bg-amber-50/60 transition-colors cursor-pointer group"
+                    title="คลิกที่ตัวหนังสือในแถวเพื่อเปิดกล่องแก้ไขข้อมูล"
+                  >
+                    {/* 1. Date / Time / ID */}
+                    <td className="py-3.5 px-3 font-mono text-slate-900 whitespace-nowrap">
+                      <div className="font-bold text-slate-900 text-xs">{item.date}</div>
+                      {item.timeOfDay && (
+                        <div className="text-[11px] text-sky-700 font-semibold mt-0.5">
+                          ⏰ {item.timeOfDay} น.
                         </div>
+                      )}
+                      <div className="text-[10px] text-slate-400 mt-0.5">{item.id}</div>
+                    </td>
+
+                    {/* 2. Fleet / Driver / Plate */}
+                    <td className="py-3.5 px-3 text-slate-800">
+                      <div className="font-bold text-sky-800 flex items-center gap-1 text-xs">
+                        <Truck className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                        <span>ฟลีท{item.fleet || item.department.replace('ฟลีท', '')}</span>
                       </div>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                        NLTI (ไม่หยุดงาน)
+                      {item.driverName && (
+                        <div className="text-[11px] text-slate-700 font-medium mt-1 flex items-center gap-1">
+                          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{item.driverName}</span>
+                        </div>
+                      )}
+                      {item.vehiclePlate && (
+                        <div className="text-[10px] font-mono text-amber-900 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 inline-block mt-1 font-semibold">
+                          🚗 {item.vehiclePlate}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* 3. Work Group */}
+                    <td className="py-3.5 px-3 text-slate-800 max-w-[240px]">
+                      <span className="inline-block text-[11px] font-semibold text-purple-900 bg-purple-50/90 border border-purple-200 px-2.5 py-1 rounded-lg leading-snug">
+                        {item.contactGroup || item.department || '-'}
                       </span>
-                    )}
-                  </td>
+                    </td>
 
-                  <td className="py-3 px-3 text-right whitespace-nowrap">
-                    <div className="font-bold text-amber-700">
-                      {item.damageCost && item.damageCost > 0 ? `${item.damageCost.toLocaleString()} ฿` : '-'}
-                    </div>
-                    {item.fuelLeakLiters && item.fuelLeakLiters > 0 ? (
-                      <div className="text-[10px] text-rose-600 font-bold mt-0.5 flex items-center justify-end gap-1">
-                        <Droplets className="w-3 h-3 text-rose-600" />
-                        <span>รั่ว {item.fuelLeakLiters.toLocaleString()} ลิตร</span>
+                    {/* 4. Location / Province */}
+                    <td className="py-3.5 px-3 text-slate-800 max-w-[200px]">
+                      <div className="font-bold text-slate-900 flex items-start gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                        <span>{item.location}</span>
                       </div>
-                    ) : null}
-                  </td>
+                      {item.province && (
+                        <div className="text-[11px] text-slate-600 font-medium ml-4 mt-0.5">
+                          จ.{item.province}
+                        </div>
+                      )}
+                    </td>
 
-                  <td className="py-3 px-4 text-slate-700 max-w-xs">
-                    <p className="font-medium text-slate-900">{item.description}</p>
-                    <p className="text-[11px] text-slate-500 mt-1 italic">
-                      สาเหตุ: {item.cause || item.mainCause}
-                    </p>
-                  </td>
-
-                  <td className="py-3 px-4 text-slate-700 max-w-xs">
-                    <p>{item.correctiveAction}</p>
-                    <span className="text-[10px] text-slate-500 block mt-1">
-                      ผู้รับผิดชอบ: {item.responsiblePerson}
-                    </span>
-                  </td>
-
-                  <td className="py-3 px-3 text-center whitespace-nowrap">
-                    {item.reportFileName ? (
-                      <div className="flex items-center justify-center space-x-1">
-                        <a
-                          href={item.reportFileData || '#'}
-                          download={item.reportFileName}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center space-x-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors"
-                          title={`ดาวน์โหลด/ดูไฟล์ ${item.reportFileName}`}
-                        >
-                          <FileText className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                          <span className="truncate max-w-[100px]">{item.reportFileName}</span>
-                          <Download className="w-3 h-3 text-sky-600 ml-0.5 shrink-0" />
-                        </a>
+                    {/* 5. View Detail Action Button */}
+                    <td className="py-3.5 px-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-center space-x-2">
                         <button
-                          onClick={() => {
-                            if (confirm(`คุณต้องการยกเลิกการแนบไฟล์ ${item.reportFileName} ใช่หรือไม่?`)) {
-                              onUpdateAccident({ ...item, reportFileName: undefined, reportFileData: undefined });
-                            }
-                          }}
-                          title="ยกเลิกไฟล์แนบ"
-                          className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                          onClick={() => openAccidentPdfWindow(item)}
+                          className="inline-flex items-center space-x-1.5 bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs group-hover:scale-105 cursor-pointer"
+                          title="เปิดไฟล์รายงานอุบัติเหตุ PDF อย่างเดียว"
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>ดูรายละเอียด (PDF)</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleOpenEdit(item)}
+                          title="แก้ไขรายการ"
+                          className="p-1.5 bg-slate-100 hover:bg-amber-100 text-amber-700 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          onClick={() => handleDelete(item)}
+                          title="ลบรายการ"
+                          className="p-1.5 bg-slate-100 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    ) : (
-                      <button
-                        onClick={() => triggerQuickAttach(item)}
-                        className="inline-flex items-center space-x-1 text-slate-700 hover:text-sky-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer"
-                        title="แนบไฟล์รายงานสอบสวนสำหรับรายการนี้"
-                      >
-                        <Paperclip className="w-3.5 h-3.5 text-sky-600" />
-                        <span>แนบไฟล์รายงาน</span>
-                      </button>
-                    )}
-                  </td>
-
-                  <td className="py-3 px-3 text-center whitespace-nowrap">
-                    {item.status === 'ดำเนินการเสร็จสิ้น' ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
-                        เสร็จสิ้น
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-200">
-                        <Clock className="w-3 h-3 mr-1 text-amber-600" />
-                        กำลังดำเนินการ
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="py-3 px-3 text-center whitespace-nowrap">
-                    <div className="flex items-center justify-center space-x-1">
-                      <button
-                        onClick={() => handleOpenEdit(item)}
-                        title="แก้ไขรายการ"
-                        className="p-1.5 bg-slate-100 hover:bg-amber-100 text-amber-700 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(item)}
-                        title="ลบรายการ"
-                        className="p-1.5 bg-slate-100 hover:bg-rose-100 text-rose-600 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -1052,6 +1144,309 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
               >
                 ยืนยันลบรายการ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Detailed View Modal */}
+      {detailModalItem && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full p-6 shadow-2xl text-slate-800 my-8 animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex items-start justify-between pb-4 border-b border-slate-200">
+              <div className="space-y-1">
+                <div className="flex items-center space-x-2">
+                  <span className="p-2 bg-sky-50 text-sky-700 rounded-xl border border-sky-200">
+                    <Activity className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      รายละเอียดรายงานอุบัติเหตุและอุบัติการณ์
+                    </h3>
+                    <div className="flex items-center space-x-2 text-xs text-slate-500 font-mono mt-0.5">
+                      <span>รหัสอ้างอิง: <strong className="text-slate-800">{detailModalItem.id}</strong></span>
+                      <span>•</span>
+                      <span>วันที่: <strong className="text-slate-800">{detailModalItem.date}</strong></span>
+                      {detailModalItem.timeOfDay && (
+                        <>
+                          <span>•</span>
+                          <span>เวลา: <strong className="text-sky-700">{detailModalItem.timeOfDay} น.</strong></span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => openAccidentPdfWindow(detailModalItem)}
+                  className="inline-flex items-center space-x-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-2xs transition-colors cursor-pointer"
+                  title="เปิดไฟล์ PDF และพิมพ์รายงาน"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>เปิดไฟล์ PDF</span>
+                </button>
+
+                {detailModalItem.status === 'ดำเนินการเสร็จสิ้น' ? (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                    เสร็จสิ้น
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                    <Clock className="w-3.5 h-3.5 mr-1 text-amber-600" />
+                    กำลังดำเนินการ
+                  </span>
+                )}
+
+                <button
+                  onClick={() => setDetailModalItem(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="py-4 space-y-4 text-xs">
+              {/* Summary Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-[10px] text-slate-500 font-medium block">ฟลีทขนส่ง</span>
+                  <span className="font-bold text-sky-700 text-xs">
+                    ฟลีท{detailModalItem.fleet || detailModalItem.department.replace('ฟลีท', '')}
+                  </span>
+                </div>
+                <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-[10px] text-slate-500 font-medium block">ประเด็นความผิด</span>
+                  <span className={`font-bold text-xs ${
+                    detailModalItem.faultStatus === 'ฝ่ายถูก' ? 'text-emerald-700' :
+                    detailModalItem.faultStatus === 'ฝ่ายผิด' ? 'text-rose-700' : 'text-amber-700'
+                  }`}>
+                    {detailModalItem.faultStatus || 'ฝ่ายถูก'}
+                  </span>
+                </div>
+                <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-[10px] text-slate-500 font-medium block">ระดับความรุนแรง</span>
+                  <span className={`font-bold text-xs ${
+                    detailModalItem.severity === 'LTI' ? 'text-rose-700' : 'text-amber-700'
+                  }`}>
+                    {detailModalItem.severity === 'LTI' ? `LTI (หยุดงาน ${detailModalItem.lostDays} วัน)` : 'NLTI (ไม่หยุดงาน)'}
+                  </span>
+                </div>
+                <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-[10px] text-slate-500 font-medium block">มูลค่าความเสียหาย</span>
+                  <span className="font-bold text-amber-800 text-xs">
+                    {detailModalItem.damageCost ? `${detailModalItem.damageCost.toLocaleString()} บาท` : '0 บาท'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Grid 1: Basic Info */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center space-x-2">
+                  <Truck className="w-4 h-4 text-sky-600" />
+                  <span>1. ข้อมูลการขนส่งและสถานที่เกิดเหตุ</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-slate-700">
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">พนักงานขับรถ (พขร.):</span>
+                    <span className="font-bold text-slate-900">{detailModalItem.driverName || 'ไม่ระบุ'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">ทะเบียนรถ (หัว/หาง):</span>
+                    <span className="font-mono font-bold text-slate-900">{detailModalItem.vehiclePlate || 'ไม่ระบุ'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">กลุ่มงาน / สัญญา:</span>
+                    <span className="font-medium text-purple-800">{detailModalItem.contactGroup || detailModalItem.department || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">ลักษณะการขนส่ง:</span>
+                    <span className="font-medium text-slate-800">{detailModalItem.transportStatus || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">สถานที่เกิดเหตุ:</span>
+                    <span className="font-semibold text-slate-900">{detailModalItem.location}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">จังหวัด:</span>
+                    <span className="font-semibold text-slate-900">{detailModalItem.province || '-'}</span>
+                  </div>
+                  {detailModalItem.hotSpot && (
+                    <div className="col-span-1 sm:col-span-2">
+                      <span className="text-slate-400 font-medium block text-[11px]">จุดเสี่ยง / พิกัด (Hotspot):</span>
+                      <span className="font-mono text-slate-800">{detailModalItem.hotSpot}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Grid 2: Environmental Impact & Losses */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center space-x-2">
+                  <Droplets className="w-4 h-4 text-amber-600" />
+                  <span>2. ผลกระทบน้ำมันรั่วไหล & ความเสียหาย</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-slate-700">
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">ปริมาณน้ำมันรั่วไหล:</span>
+                    <span className={`font-bold ${
+                      detailModalItem.fuelLeakLiters && detailModalItem.fuelLeakLiters > 0 ? 'text-rose-600' : 'text-slate-700'
+                    }`}>
+                      {detailModalItem.fuelLeakLiters && detailModalItem.fuelLeakLiters > 0 
+                        ? `${detailModalItem.fuelLeakLiters.toLocaleString()} ลิตร` 
+                        : 'ไม่มีน้ำมันรั่วไหล'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">ประเภทอุบัติเหตุ:</span>
+                    <span className="font-semibold text-slate-800">{detailModalItem.incidentType}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Grid 3: Description & Root Cause */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center space-x-2">
+                  <FileText className="w-4 h-4 text-sky-600" />
+                  <span>3. รายละเอียดเหตุการณ์ & สาเหตุการเกิดเหตุ (Root Cause)</span>
+                </h4>
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px] mb-0.5">ลักษณะและรายละเอียดเหตุการณ์:</span>
+                    <p className="p-3 bg-slate-50 rounded-xl text-slate-800 leading-relaxed font-medium border border-slate-200">
+                      {detailModalItem.description}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px] mb-0.5">สาเหตุการเกิดอุบัติเหตุ:</span>
+                    <p className="p-3 bg-amber-50/60 text-amber-900 rounded-xl leading-relaxed border border-amber-200">
+                      {detailModalItem.cause}
+                    </p>
+                  </div>
+                  {detailModalItem.mainCause && (
+                    <div>
+                      <span className="text-slate-400 font-medium block text-[11px] mb-0.5">สาเหตุหลัก (Main / Root Cause):</span>
+                      <p className="p-2.5 bg-sky-50 text-sky-900 font-semibold rounded-xl border border-sky-200">
+                        {detailModalItem.mainCause}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Grid 4: CAPA & Responsible Person */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center space-x-2">
+                  <ShieldAlert className="w-4 h-4 text-emerald-600" />
+                  <span>4. มาตรการแก้ไขป้องกัน (CAPA) & ผู้รับผิดชอบ</span>
+                </h4>
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px] mb-0.5">มาตรการแก้ไขและป้องกัน:</span>
+                    <p className="p-3 bg-emerald-50/60 text-emerald-900 rounded-xl leading-relaxed border border-emerald-200">
+                      {detailModalItem.correctiveAction}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 font-medium block text-[11px]">ผู้รับผิดชอบดำเนินการ:</span>
+                    <span className="font-bold text-slate-800">{detailModalItem.responsiblePerson}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Grid 5: Investigation File */}
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800 flex items-center space-x-2">
+                    <Paperclip className="w-4 h-4 text-sky-600" />
+                    <span>รายงานผลการสอบสวนอุบัติเหตุ (Investigation Report)</span>
+                  </span>
+                  {detailModalItem.reportFileName && (
+                    <span className="text-[10px] text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded font-semibold">
+                      มีเอกสารแนบ
+                    </span>
+                  )}
+                </div>
+
+                {detailModalItem.reportFileName ? (
+                  <div className="flex items-center justify-between bg-white border border-sky-200 p-3 rounded-xl shadow-2xs">
+                    <div className="flex items-center space-x-2 truncate mr-2">
+                      <FileText className="w-4 h-4 text-sky-600 shrink-0" />
+                      <span className="text-slate-900 font-bold truncate">{detailModalItem.reportFileName}</span>
+                    </div>
+                    <a
+                      href={detailModalItem.reportFileData || '#'}
+                      download={detailModalItem.reportFileName}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl font-bold transition-colors cursor-pointer shrink-0 shadow-2xs text-xs"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>เปิดดู / ดาวน์โหลดเอกสาร</span>
+                    </a>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between bg-white border border-slate-200 p-3 rounded-xl text-slate-500">
+                    <span>ยังไม่มีการแนบไฟล์รายงานการสอบสวน</span>
+                    <button
+                      onClick={() => {
+                        triggerQuickAttach(detailModalItem);
+                      }}
+                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-sky-50 text-sky-700 border border-slate-300 rounded-xl font-bold transition-colors cursor-pointer text-xs"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-sky-600" />
+                      <span>แนบไฟล์รายงานสอบสวน</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => openAccidentPdfWindow(detailModalItem)}
+                  className="inline-flex items-center space-x-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-bold transition-colors cursor-pointer text-xs shadow-2xs"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>เปิดไฟล์ PDF / พิมพ์รายงาน</span>
+                </button>
+                <button
+                  onClick={() => {
+                    const itemToEdit = detailModalItem;
+                    setDetailModalItem(null);
+                    handleOpenEdit(itemToEdit);
+                  }}
+                  className="inline-flex items-center space-x-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-white rounded-xl font-bold transition-colors cursor-pointer text-xs shadow-2xs"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>แก้ไขข้อมูล</span>
+                </button>
+                <button
+                  onClick={() => {
+                    const itemToDelete = detailModalItem;
+                    setDetailModalItem(null);
+                    handleDelete(itemToDelete);
+                  }}
+                  className="inline-flex items-center space-x-1.5 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold transition-colors cursor-pointer text-xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                  <span>ลบ</span>
+                </button>
+              </div>
+
+              <button
+                onClick={() => setDetailModalItem(null)}
+                className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold transition-colors cursor-pointer text-xs shadow-2xs"
+              >
+                ปิดหน้าต่าง
               </button>
             </div>
           </div>

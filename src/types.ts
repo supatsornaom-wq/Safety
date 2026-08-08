@@ -46,6 +46,7 @@ export interface AccidentRecord {
   transportStatus?: string; // สถานะการขนส่ง e.g. ระหว่างการขนส่งขาไป (รถหนัก)
   faultStatus?: 'ฝ่ายถูก' | 'ฝ่ายผิด' | 'ประมาทร่วม'; // ประเด็นความผิดของผู้ขนส่ง
   mainCause?: string; // สาเหตุหลัก e.g. ขับรถไม่มีสมาธิ, ขับรถด้วยความประมาท, สภาพรถไม่พร้อมใช้งาน
+  hazardLevel?: 'ไม่มีผลกระทบ' | 'เล็กน้อย' | 'ปานกลาง' | 'รุนแรง' | string; // ประเภทอันตราย
   description: string;
   cause: string;
   correctiveAction: string;
