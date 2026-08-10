@@ -15,67 +15,72 @@ import {
 export const INITIAL_CHECKLIST_ITEMS: InspectionChecklistCategory[] = [
   {
     id: 'chk-cat-1',
-    category: '1. หมวดความปลอดภัยด้านอาคาร ทางเดิน และสภาพแวดล้อม (Building & Environment)',
+    category: '1. หมวดความปลอดภัยสภาพตัวรถบรรทุกน้ำมันและระบบพ่วง (Fuel Tanker & Coupling Safety)',
     items: [
-      '1.1 ทางเดิน สัญจรปราศจากสิ่งกีดขวาง ไม่มีคราบน้ำมัน/น้ำหยดลื่นบนพื้น',
-      '1.2 พื้นผิวทำความสะอาดเรียบร้อย ไม่ชำรุด หรือเป็นแอ่งเสี่ยงสะดุดล้ม',
-      '1.3 แสงสว่างเพียงพอต่อการทำงาน และป้ายเตือนความปลอดภัยชัดเจน',
-      '1.4 การจัดเก็บสิ่งของเป็นระเบียบตามหลัก 5ส (สะสาง สะดวก สะอาด สุขลักษณะ สร้างนิสัย)'
+      '1.1 สภาพยางรถยนต์ทุกเส้น ดอกยาง ลมยาง และน็อตล้อแน่นหนาครบถ้วน ไม่บวมหรือชำรุด',
+      '1.2 ระบบเบรกลม (Air Brake), ระบบเบรก ABS และระบบชะลอความเร็ว (Retarder) ทำงานสมบูรณ์',
+      '1.3 สภาพถังบรรจุน้ำมัน (Tank Body) ไม่มีรอยแตกร้าว รั่วซึม บวม หรือชำรุด',
+      '1.4 ระบบสายดินคงที่และสายดินเคลื่อนที่ (Grounding Wire & Bonding Strap) สภาพสมบูรณ์พร้อมคายประจุไฟฟ้าสถิต',
+      '1.5 ชุดจานลาก สลักพ่วง (Kingpin / Fifth Wheel) และระบบล็อกตัวพ่วงแน่นหนาปลอดภัย'
     ]
   },
   {
     id: 'chk-cat-2',
-    category: '2. หมวดความปลอดภัยเครื่องจักรและอุปกรณ์ไฟฟ้า (Machinery & Electrical Safety)',
+    category: '2. หมวดอุปกรณ์จ่ายน้ำมัน วาล์ว และระบบป้องกันการรั่วไหล (Discharge & Spill Control)',
     items: [
-      '2.1 เครื่องจักรมีการ์ดป้องกันส่วนหมุน/ส่วนเคลื่อนไหว (Machine Guarding) สมบูรณ์',
-      '2.2 ตู้ควบคุมไฟฟ้าปิดฝามิดชิด มีป้ายเตือนอันตรายไฟฟ้าแรงสูง และไม่มีสิ่งกีดขวางหน้าตู้',
-      '2.3 สายไฟ สวิตช์ ปลั๊กไฟอยู่ในสภาพสมบูรณ์ ไม่แตกหัก ชำรุด หรือเปลือย',
-      '2.4 มีการติดตั้งระบบสายดิน (Grounding) และอุปกรณ์ป้องกันไฟรั่ว (ELCB) ทำงานปกติ'
+      '2.1 วาล์วปิด-เปิดฉุกเฉิน (Emergency Vent / Bottom Valve) และระบบตัดการจ่ายน้ำมันฉุกเฉินใช้งานได้ทันที',
+      '2.2 ข้อต่อจ่ายน้ำมัน (API Coupler), ข้อต่อทางรับ-จ่าย และวาล์วด้านข้าง ไม่มีคราบน้ำมันหยดรั่วซึม',
+      '2.3 ฝาปิดถังน้ำมัน (Manhole Cover), วาล์วระบายอากาศ (P/V Vent) และซีลล็อก (Seal Log) สมบูรณ์ไม่ชำรุด',
+      '2.4 ถาดรองรับน้ำมันหยด (Drip Tray) และชุดอุปกรณ์ดูดซับน้ำมันหกฉุกเฉิน (Spill Kit / Absorbent Pad) พร้อมใช้งาน',
+      '2.5 ท่อน้ำมัน และช่องระบายความดันใต้ถังไม่มีสิ่งกีดขวางหรือคราบน้ำมันเกาะสะสม'
     ]
   },
   {
     id: 'chk-cat-3',
-    category: '3. หมวดวัตถุอันตราย สารเคมี และถังบรรจุก๊าซ (Chemicals & Compressed Gas)',
+    category: '3. หมวดอุปกรณ์ระงับอัคคีภัย สัญลักษณ์วัตถุอันตราย และป้ายเตือน (Fire Safety & Hazmat Signs)',
     items: [
-      '3.1 สารเคมีมีป้ายระบุชื่อ ชนิด และสัญลักษณ์เตือนอันตราย GHS ชัดเจน',
-      '3.2 มีถาดรองรับสารเคมีหกพั่วซึม (Secondary Containment) สภาพดี',
-      '3.3 มีเอกสารข้อมูลความปลอดภัยสารเคมี (SDS) ติดตั้งบริเวณใช้งานอ่านง่าย',
-      '3.4 ท่อและถังก๊าซยึดตรึงมั่นคงด้วยโซ่/สายรัด ไม่เสี่ยงต่อการล้มลุก'
+      '3.1 ถังดับเพลิงประจำรถน้ำมัน (เคมีแห้ง/CO2) เข็มเกจวัดอยู่ในแถบสีเขียว มีสลักล็อก และตรวจสอบการ์ดประจำเดือน',
+      '3.2 ป้ายและสัญลักษณ์วัตถุอันตรายประเภท 3 (Flammable Liquid / UN 1202, 1203, 1863) ชัดเจนครบ 4 ด้าน',
+      '3.3 สวิตช์ตัดไฟแบตเตอรี่ฉุกเฉิน (Master Battery Cut-off Switch) อยู่นอกตัวรถและทำงานตัดไฟได้ทันที',
+      '3.4 กรวยยางสะท้อนแสง ป้ายเตือนฉุกเฉิน และหมอนรองล้อ (Wheel Chocks) ติดตั้งประจำรถครบ 2 คู่'
     ]
   },
   {
     id: 'chk-cat-4',
-    category: '4. หมวดอุปกรณ์ป้องกันอันตรายส่วนบุคคล (PPE)',
+    category: '4. หมวดความพร้อมพนักงานขับรถน้ำมันและการแต่งกาย PPE (Driver Readiness & Anti-Static PPE)',
     items: [
-      '4.1 พนักงานสวมใส่ PPE ถูกต้องตามมาตรฐานความเสี่ยง (หมวก, แว่น, รองเท้าเซฟตี้ ฯลฯ)',
-      '4.2 อุปกรณ์ PPE อยู่ในสภาพดี พร้อมใช้งาน และจัดเก็บสะอาดเป็นระเบียบ'
+      '4.1 พนักงานผ่านการตรวจวัดระดับแอลกอฮอล์เป็น 0 mg% และตรวจความพร้อมร่างกาย (Fit for Duty) ก่อนออกรถ',
+      '4.2 ใบอนุญาตขับขี่ชนิดที่ 4 (ท.4) สำหรับวัตถุอันตรายยังไม่หมดอายุและพกติดตัวตลอดเวลา',
+      '4.3 สวมใส่ชุดปฏิบัติงานป้องกันไฟฟ้าสถิต (Anti-static Workwear) และรองเท้าเซฟตี้กันน้ำมัน/กันไฟฟ้าสถิต',
+      '4.4 มีแว่นตานิรภัย (Safety Glasses/Goggles) ถุงมือกันสารเคมี/น้ำมัน (Nitrile Gloves) และหมวกนิรภัยพร้อมใช้งาน'
     ]
   },
   {
     id: 'chk-cat-5',
-    category: '5. หมวดระบบอัคคีภัยและการรับมือเหตุฉุกเฉิน (Fire & Emergency Systems)',
+    category: '5. หมวดเอกสารกำกับการขนส่งและการปฏิบัติตามกฎคลัง/สถานีจ่าย (Transport Docs & Loading Bay Safety)',
     items: [
-      '5.1 ถังดับเพลิงมีเกจวัดแรงดันอยู่ในแถบสีเขียว มีสลักล็อก และตรวจเช็คการ์ดประจำเดือน',
-      '5.2 ทางออกฉุกเฉิน บันไดหนีไฟ และตู้สัญญาณแจ้งเหตุเพลิงไหม้ไม่มีสิ่งกีดขวาง',
-      '5.3 ป้ายบอกทางหนีไฟและไฟส่องสว่างฉุกเฉิน (Emergency Light) สว่างปกติ',
-      '5.4 กล่องปฐมพยาบาลมีเวชภัณฑ์ครบถ้วน ไม่หมดอายุ และหยิบใช้ได้สะดวก'
+      '5.1 เอกสารกำกับการขนส่ง (Manifest) และเอกสารข้อมูลความปลอดภัยสารเคมี (SDS / MSDS) ประจำรถครบถ้วน',
+      '5.2 หนังสือยินยอมเข้าคลังน้ำมัน (Terminal Access Permit) และเอกสารตรวจสภาพรถผ่านเกณฑ์',
+      '5.3 ปฏิบัติตามกฎความปลอดภัยในพื้นที่โหลดน้ำมัน (ดับเครื่องยนต์ ต่อสายดิน ห้ามใช้โทรศัพท์ สวม PPE ครบ)',
+      '5.4 จุดลงน้ำมันปลายทาง (Customer Station Discharge Point) ต่อสายดิน กั้นกรวยยาง และตั้งป้ายเตือนขณะจ่ายน้ำมัน'
     ]
   },
   {
     id: 'chk-cat-6',
-    category: '6. หมวดการควบคุมผู้รับเหมาและการทำงานเสี่ยงสูง (Contractor & High Risk Work)',
+    category: '6. หมวดระบบติดตามการเดินทาง กล้อง และความปลอดภัยการขับขี่ (IVMS, GPS & Fatigue Monitoring)',
     items: [
-      '6.1 งานเสี่ยงสูง (ความร้อน, ที่สูง, อับอากาศ) มีใบอนุญาตทำงาน (Work Permit) ครบถ้วน',
-      '6.2 มีการกั้นเขตพื้นที่ทำงานเสี่ยงและติดป้ายเตือนอันตรายชัดเจน'
+      '6.1 ระบบติดตามรถ GPS / IVMS และปุ่มแจ้งเหตุฉุกเฉิน (SOS Button) ส่งสัญญาณปกติ',
+      '6.2 กล้องบันทึกภาพด้านหน้าและกล้องตรวจจับความเหนื่อยล้า/พฤติกรรมขับขี่ (DSM / ADAS) ทำงานสมบูรณ์',
+      '6.3 ระบบสัญญาณเตือนความเร็วเกินกำหนด (Speed Limiter Alarm) ไม่โดนตัดหรือดัดแปลง'
     ]
   },
   {
     id: 'chk-cat-7',
-    category: '7. หมวดข่าวสารและการสื่อสารด้านความปลอดภัย (Safety News & Communication)',
+    category: '7. หมวดการขยายผลและเรียนรู้จากบทเรียนอุบัติเหตุ (Yokoten Case & Incident Lessons Learned)',
     items: [
-      '7.1 มีการจัดทำบอร์ดประชาสัมพันธ์/ติดประกาศข่าวสารความปลอดภัย (Safety News) ล่าสุด',
-      '7.2 พนักงานได้รับการสื่อสารข้อมูลแจ้งเตือนอันตราย (Safety Alert) และระเบียบปฏิบัติใหม่',
-      '7.3 มีการพูดคุยความปลอดภัยก่อนเริ่มงาน (Safety Talk / Talk Meeting / KYT) เป็นประจำ'
+      '7.1 มีการนำบทเรียนอุบัติเหตุและเคสการขยายผล (Yokoten Case) มาทบทวนและสื่อสารก่อนปฏิบัติงาน (Safety Talk)',
+      '7.2 มีการสำรวจและตรวจสอบประเมินความเสี่ยงในพื้นที่ปฏิบัติงานเพื่อป้องกันเหตุเกิดซ้ำตามแนวทาง Yokoten',
+      '7.3 มีการติดตามผลและบันทึกการปรับปรุงแก้ไขจุดเสี่ยงจากการขยายผลอย่างครบถ้วน'
     ]
   }
 ];
@@ -984,7 +989,7 @@ const INITIAL_ACCIDENTS: AccidentRecord[] = [
     correctiveAction: 'เรียกประกันภัยซ่อมบังโคลนรถ',
     responsiblePerson: 'เจ้าหน้าที่ความปลอดภัย ฟลีทสระบุรี',
     status: 'ดำเนินการเสร็จสิ้น',
-    reportFileName: 'รายงานสอบสวนอุบัติเหตุ_ACC-2026-033.pdf',
+    reportFileName: undefined,
   },
   {
     id: 'ACC-2026-034',
@@ -2236,61 +2241,61 @@ const INITIAL_INSPECTIONS: SafetyInspection[] = [
     id: 'INS-2026-01',
     date: '2026-01-20',
     month: '2026-01',
-    area: 'โรงงานผลิตอาคาร 1',
+    area: '70-1234 กทม. (รถบรรทุก 10 ล้อ)',
     inspector: 'ทีม คปอ. ประจำเดือน',
-    category: 'การตรวจความปลอดภัยประจำเดือน (Monthly Safety Audit)',
+    category: 'การตรวจประจำเดือน',
     totalCheck: 50,
     passCheck: 48,
     scorePercentage: 96,
-    findingDetails: 'พบถังดับเพลิง 2 จุดเกจแรงดันตก ได้ดำเนินการส่งอัดฉีดใหม่เรียบร้อยแล้ว',
+    findingDetails: 'พบถังดับเพลิงประจำรถ 1 จุดเกจแรงดันตก ได้ดำเนินการส่งอัดฉีดใหม่เรียบร้อยแล้ว',
     status: 'ดำเนินการเสร็จสิ้น',
   },
   {
     id: 'INS-2026-02',
     date: '2026-02-18',
     month: '2026-02',
-    area: 'คลังสินค้า และลานกระจายสินค้า',
-    inspector: 'จป.วิชาชีพ และหัวหน้าคลัง',
-    category: 'การตรวจความสะอาดและระเบียบ 5ส + ความปลอดภัย',
+    area: '1กข-5678 กทม. (รถโฟล์คลิฟท์ 01)',
+    inspector: 'จป.วิชาชีพ และพนักงานขับรถ',
+    category: 'การตรวจประจำวัน',
     totalCheck: 40,
     passCheck: 37,
     scorePercentage: 92.5,
-    findingDetails: 'พบคราบน้ำมันหยดบริเวณลานจอดรถยก ทำความสะอาดและซ่อมบำรุงแล้ว',
+    findingDetails: 'พบคราบน้ำมันหยดใต้ท้องรถ ทำความสะอาดและแจ้งซ่อมบำรุงแล้ว',
     status: 'ดำเนินการเสร็จสิ้น',
   },
   {
     id: 'INS-2026-03',
     date: '2026-03-25',
     month: '2026-03',
-    area: 'ห้องจัดเก็บสารเคมีและวัตถุไวไฟ',
-    inspector: 'ทีมผู้เชี่ยวชาญสิ่งแวดล้อมและความปลอดภัย',
-    category: 'การตรวจระบบป้องกันอัคคีภัยและการรั่วไหลสารเคมี',
+    area: '82-9988 ชลบุรี (รถตู้รับส่งพนักงาน)',
+    inspector: 'ทีมตรวจความปลอดภัยยานพาหนะ',
+    category: 'การตรวจประจำเดือน',
     totalCheck: 30,
     passCheck: 29,
     scorePercentage: 96.7,
-    findingDetails: 'ชุดอุปกรณ์ซับสารเคมีรั่วไหล (Spill Kit) ครบถ้วน แต่ฝุ่นเกาะ ปรับปรุงเรียบร้อย',
+    findingDetails: 'ค้อนทุบกระจกและคาร์ซีทครบถ้วน ดอกยางอยู่ในเกณฑ์ดี ปรับปรุงแรงดันลมยางเรียบร้อย',
     status: 'ดำเนินการเสร็จสิ้น',
   },
   {
     id: 'INS-2026-04',
     date: '2026-04-22',
     month: '2026-04',
-    area: 'โรงอาหารและอาคารสำนักงาน',
+    area: '2กด-4321 กทม. (รถกระบะขนส่ง 02)',
     inspector: 'ตัวแทนจป.บริหาร',
-    category: 'การตรวจสุขาภิบาลและความปลอดภัยอาคาร',
+    category: 'การตรวจประจำวัน',
     totalCheck: 35,
     passCheck: 35,
     scorePercentage: 100,
-    findingDetails: 'ไม่พบข้อบกพร่อง ไฟฉุกเฉินและทางหนีไฟอยู่ในสภาพพร้อมใช้งาน 100%',
+    findingDetails: 'ไม่พบข้อบกพร่อง ระบบเบรก สัญญาณไฟ และเข็มขัดนิรภัยพร้อมใช้งาน 100%',
     status: 'ดำเนินการเสร็จสิ้น',
   },
   {
     id: 'INS-2026-05',
     date: '2026-05-19',
     month: '2026-05',
-    area: 'อาคารบำบัดน้ำเสียและหม้อต้มไอน้ำ',
-    inspector: 'จป.วิชาชีพ และวิศวกรอาคาร',
-    category: 'การตรวจความปลอดภัยเครื่องจักรและหม้อน้ำ',
+    area: '71-8899 ระยอง (รถบรรทุกสารเคมี)',
+    inspector: 'จป.วิชาชีพ และวิศวกรขนส่ง',
+    category: 'การตรวจประจำเดือน',
     totalCheck: 45,
     passCheck: 42,
     scorePercentage: 93.3,
@@ -2568,13 +2573,15 @@ const INITIAL_KPIS: SafetyKPI[] = [
 function getStored<T>(key: string, initial: T): T {
   try {
     const item = localStorage.getItem(`SHE_COMPLIANCE_${key}`);
-    if (item) {
+    if (item !== null) {
       return JSON.parse(item);
     }
+    localStorage.setItem(`SHE_COMPLIANCE_${key}`, JSON.stringify(initial));
+    return initial;
   } catch (e) {
     console.error('Failed to read localStorage:', e);
+    return initial;
   }
-  return initial;
 }
 
 let syncDebounceTimer: any = null;
@@ -2805,6 +2812,24 @@ const INITIAL_SAFETY_NEWS: SafetyNewsArticle[] = [
     views: 175,
     isPinned: false,
   },
+  {
+    id: 'NEWS-2026-005',
+    publishDate: '2026-08-01',
+    title: 'เคสขยายผลการเรียนรู้ (Yokoten Case #01): มาตรการป้องกันรถถอยชนสิ่งกีดขวางในจุดอับสายตา',
+    category: 'เคสเรียนรู้และขยายผล (Yokoten Case)',
+    priority: 'สำคัญ (Important)',
+    author: 'ทีมความปลอดภัย ฟลีทสระบุรี',
+    summary: 'ถอดบทเรียนจากกรณีรถขนส่งถอยชนเสาบริเวณจุดลงน้ำมัน เพื่อขยายผลปรับปรุงจุดกั้นชะลอความเร็วและติดตั้งกล้องมองหลังครบทุกคัน',
+    content: `รายละเอียดเคสขยายผลการเรียนรู้ (Yokoten Case Sharing):
+1. เหตุการณ์ที่เกิดขึ้น: รถบรรทุกขนส่งถอยเข้าจุดลงน้ำมันแล้วเฉี่ยวชนเสาโครงสร้างเนื่องจากจุดอับสายตา
+2. สาเหตุรากเหง้า (Root Cause): ไม่มีผู้โบกรถ (Banksman) และมุมกล้องเดิมไม่ครอบคลุมท้ายรถ
+3. มาตรการขยายผล (Yokoten Standard Action):
+   - ติดตั้งกระจกโค้งส่องมุมอับและยางชะลอความเร็วในจุดถอยเข้าทุกช่องทาง
+   - กำหนดให้รถบรรทุกน้ำมันทุกคันต้องมีระบบสัญญาณเสียงถอยหลังและตรวจเช็คกล้อง DSM/ADAS ทุกสัปดาห์
+   - สื่อสารในกิจกรรม Safety Talk ก่อนออกปฏิบัติงานแก่พนักงานขับรถทุกคน 100%`,
+    views: 240,
+    isPinned: true,
+  },
 ];
 
 const INITIAL_SAFETY_PLANS: SafetyPlanItem[] = [
@@ -2944,28 +2969,45 @@ const INITIAL_SAFETY_PLANS: SafetyPlanItem[] = [
     kpiTargetMetric: 'ค่าตรวจวัดสิ่งแวดล้อมผ่านเกณฑ์มาตรฐานกฎหมาย 100%',
     notes: 'ส่งรายงานตรวจวัดมลพิษรอบกลางปีต่อกรมโรงงานอุตสาหกรรมแล้ว',
   },
+  {
+    id: 'PLAN-2026-009',
+    title: 'แผนการขยายผลและสื่อสารเรียนรู้บทเรียนอุบัติเหตุองค์กร (Yokoten Case & Lesson Learned Transfer)',
+    category: 'การขยายผลและเรียนรู้จากบทเรียนอุบัติเหตุ (Yokoten Case & Lessons Learned)',
+    relatedModule: 'Accident Incident',
+    targetMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    plannedStartDate: '2026-01-01',
+    plannedEndDate: '2026-12-31',
+    responsiblePerson: 'เจ้าหน้าที่ความปลอดภัย (จป.) ทุกฟลีท/สาขา',
+    department: 'ทุกฟลีทขนส่งและคลังสินค้า',
+    budgetPlanned: 35000,
+    budgetActual: 22000,
+    progressPercent: 75,
+    status: 'กำลังดำเนินการ',
+    kpiTargetMetric: 'ถอดบทเรียนเคสอุบัติเหตุพร้อมสื่อสาร Yokoten ให้ครบทุกหน่วยงาน 100%',
+    notes: 'ดำเนินการขยายผล Safety Alert และ Yokoten Case จากกรณีเฉี่ยวชนเสร็จสิ้น 5 เคส',
+  },
 ];
 
 export const SHEStorage = {
   getAccidents: () => {
     const data = getStored<AccidentRecord[]>('ACCIDENTS', INITIAL_ACCIDENTS);
-    if (!data || data.length < 40 || !data.some((a) => a.id === 'ACC-2026-044')) {
-      setStored('ACCIDENTS', INITIAL_ACCIDENTS);
-      return INITIAL_ACCIDENTS;
-    }
-    // Auto-migrate any items previously assigned to Buriram fleet into Saraburi fleet
     let updated = false;
     const migrated = data.map((a) => {
-      if (a.fleet === 'บุรีรัมย์' || a.department === 'ฟลีทบุรีรัมย์') {
+      let item = { ...a };
+      // Clear mock/auto-filled filenames that do not have actual uploaded file data
+      if (item.reportFileName && !item.reportFileData) {
+        item.reportFileName = undefined;
         updated = true;
-        return {
-          ...a,
-          fleet: 'สระบุรี',
-          department: 'ฟลีทสระบุรี',
-          responsiblePerson: a.responsiblePerson === 'เจ้าหน้าที่ความปลอดภัย ฟลีทบุรีรัมย์' ? 'เจ้าหน้าที่ความปลอดภัย ฟลีทสระบุรี' : a.responsiblePerson
-        };
       }
-      return a;
+      if (item.fleet === 'บุรีรัมย์' || item.department === 'ฟลีทบุรีรัมย์') {
+        updated = true;
+        item.fleet = 'สระบุรี';
+        item.department = 'ฟลีทสระบุรี';
+        if (item.responsiblePerson === 'เจ้าหน้าที่ความปลอดภัย ฟลีทบุรีรัมย์') {
+          item.responsiblePerson = 'เจ้าหน้าที่ความปลอดภัย ฟลีทสระบุรี';
+        }
+      }
+      return item;
     });
     if (updated) {
       setStored('ACCIDENTS', migrated);
@@ -3002,7 +3044,14 @@ export const SHEStorage = {
   getSafetyPlans: () => getStored<SafetyPlanItem[]>('SAFETY_PLANS', INITIAL_SAFETY_PLANS),
   setSafetyPlans: (data: SafetyPlanItem[]) => setStored('SAFETY_PLANS', data),
 
-  getChecklist: () => getStored<InspectionChecklistCategory[]>('CHECKLIST', INITIAL_CHECKLIST_ITEMS),
+  getChecklist: () => {
+    const data = getStored<InspectionChecklistCategory[]>('CHECKLIST', INITIAL_CHECKLIST_ITEMS);
+    if (Array.isArray(data) && data.some(c => c.category && (c.category.includes('Building') || c.category.includes('อาคาร')))) {
+      setStored('CHECKLIST', INITIAL_CHECKLIST_ITEMS);
+      return INITIAL_CHECKLIST_ITEMS;
+    }
+    return data;
+  },
   setChecklist: (data: InspectionChecklistCategory[]) => setStored('CHECKLIST', data),
 
   resetToDefault: () => {

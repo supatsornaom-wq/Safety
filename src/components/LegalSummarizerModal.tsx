@@ -20,7 +20,7 @@ import {
   Tag
 } from 'lucide-react';
 import { LegalCompliance, LegalCategory, ComplianceStatus } from '../types';
-import { parsePdfFile } from '../utils/legalParser';
+import { parsePdfFile, parseExcelFile } from '../utils/legalParser';
 
 interface LegalSummarizerModalProps {
   isOpen: boolean;
@@ -108,12 +108,21 @@ export const LegalSummarizerModal: React.FC<LegalSummarizerModalProps> = ({
 
     try {
       const ext = file.name.split('.').pop()?.toLowerCase();
-      if (ext === 'pdf') {
+      if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+        const parsed = await parseExcelFile(file);
+        if (parsed.length > 0) {
+          const combinedText = parsed.map((p, i) => `${i + 1}. [${p.category || 'หมวดหมู่ไม่ระบุ'}] ${p.lawTitle}\n   ข้อกำหนด: ${p.requirement || p.summary || '-'}\n   ข้อสังเกต: ${p.observations || '-'}`).join('\n\n');
+          setDocumentText(combinedText);
+          setLawTitle(`สรุปไฟล์นำเข้ากฎหมาย (${parsed.length} ฉบับ): ${file.name}`);
+        } else {
+          setError('ไม่พบข้อมูลรายการกฎหมายในไฟล์ Excel');
+        }
+      } else if (ext === 'pdf') {
         const parsed = await parsePdfFile(file, 0);
-        const combinedText = parsed.map(p => `${p.lawTitle}\n${p.requirement}\n${p.summary}`).join('\n\n');
+        const combinedText = parsed.map((p, i) => `${i + 1}. ${p.lawTitle}\n${p.requirement}\n${p.summary}`).join('\n\n');
         setDocumentText(combinedText);
         if (parsed[0]?.lawTitle) {
-          setLawTitle(parsed[0].lawTitle);
+          setLawTitle(parsed.length > 1 ? `สรุปเอกสารกฎหมาย PDF (${parsed.length} ฉบับ): ${file.name}` : parsed[0].lawTitle);
         }
       } else if (ext === 'txt') {
         const text = await file.text();

@@ -28,7 +28,8 @@ import {
   setSavedSpreadsheetId, 
   getAutoSyncSetting, 
   setAutoSyncSetting,
-  extractSpreadsheetId 
+  extractSpreadsheetId,
+  formatGoogleSheetTabs
 } from '../lib/googleSheets';
 
 interface ExportDataModalProps {
@@ -49,6 +50,7 @@ export const ExportDataModal: React.FC<ExportDataModalProps> = ({
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isCreatingSheet, setIsCreatingSheet] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isFormatting, setIsFormatting] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -160,6 +162,31 @@ export const ExportDataModal: React.FC<ExportDataModalProps> = ({
       setErrorMessage(err.message || 'ไม่สามารถซิงค์ข้อมูลไปยัง Google Sheet ได้');
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const handleFormatSheetNow = async () => {
+    if (!user || !accessToken) {
+      setErrorMessage('กรุณากด "Sign in with Google" เพื่อล็อกอินก่อนจัดรูปแบบตาราง');
+      return;
+    }
+    if (!cleanSpreadsheetId) {
+      setErrorMessage('กรุณาเลือกหรือสร้าง Google Sheet ก่อนจัดรูปแบบ');
+      return;
+    }
+
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsFormatting(true);
+
+    try {
+      await formatGoogleSheetTabs(accessToken, cleanSpreadsheetId);
+      setSuccessMessage('จัดรูปแบบสวยงาม และตั้งค่าหน้ากระดาษ A4 Landscape สำเร็จเรียบร้อย!');
+    } catch (err: any) {
+      console.error(err);
+      setErrorMessage(err.message || 'ไม่สามารถจัดรูปแบบ Google Sheet ได้');
+    } finally {
+      setIsFormatting(false);
     }
   };
 
@@ -452,7 +479,33 @@ export const ExportDataModal: React.FC<ExportDataModalProps> = ({
                 )}
               </div>
 
-              {/* Step 3: Action Toolbar for Syncing */}
+              {/* Layout & Formatting Showcase Box */}
+              <div className="bg-slate-900/80 border border-emerald-500/20 rounded-xl p-3 my-3">
+                <div className="flex items-center space-x-2 mb-2 text-emerald-400 font-bold text-xs">
+                  <Sparkles className="w-4 h-4" />
+                  <span>รูปแบบ Google Sheets ที่ถูกจัดเรียงอัตโนมัติ (A4 Print Ready):</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300">
+                  <div className="flex items-center space-x-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                    <span>หัวตารางสีเขียวมรกตเข้ม (#064e3b) ตัวอักษรขาวหนา</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                    <span>ตรึงแถวหัวข้อ (Freeze Header) เลื่อนดูง่าย</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                    <span>ตั้งค่าพิมพ์ A4 แนวนอน (Landscape) Fit to Page Width</span>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                    <span>ขยายความกว้างคอลัมน์อัตโนมัติ (Auto Column Widths)</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 3: Action Toolbar for Syncing & Formatting */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-700/50">
                 
                 {/* Auto Sync Toggle */}
@@ -466,15 +519,27 @@ export const ExportDataModal: React.FC<ExportDataModalProps> = ({
                   <span className="text-slate-300 font-medium">ซิงค์อัตโนมัติเมื่อเพิ่ม/แก้ไขข้อมูล</span>
                 </label>
 
-                {/* Sync Now Button */}
-                <button
-                  onClick={handleManualSyncNow}
-                  disabled={isSyncing || !cleanSpreadsheetId}
-                  className="inline-flex items-center space-x-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-xl transition-colors shadow-md cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span>{isSyncing ? 'กำลังซิงค์ข้อมูล...' : 'ซิงค์ข้อมูลไป Google Sheets ตอนนี้'}</span>
-                </button>
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={handleFormatSheetNow}
+                    disabled={isFormatting || !cleanSpreadsheetId}
+                    className="inline-flex items-center space-x-1 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-emerald-300 font-semibold rounded-xl text-xs transition-colors cursor-pointer border border-emerald-500/30 disabled:opacity-50"
+                    title="ปรับแต่งหัวตารางและตั้งค่าหน้ากระดาษ A4 Landscape"
+                  >
+                    <Sparkles className={`w-3.5 h-3.5 ${isFormatting ? 'animate-spin' : ''}`} />
+                    <span>{isFormatting ? 'กำลังจัดรูปแบบ...' : 'จัดรูปแบบหน้ากระดาษ'}</span>
+                  </button>
+
+                  {/* Sync Now Button */}
+                  <button
+                    onClick={handleManualSyncNow}
+                    disabled={isSyncing || !cleanSpreadsheetId}
+                    className="inline-flex items-center space-x-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-xl transition-colors shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                    <span>{isSyncing ? 'กำลังซิงค์ข้อมูล...' : 'ซิงค์ข้อมูลไป Google Sheets ตอนนี้'}</span>
+                  </button>
+                </div>
 
               </div>
 

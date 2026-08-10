@@ -151,12 +151,15 @@ export const Header: React.FC<HeaderProps> = ({
               <Award className="w-4 h-4 text-emerald-600 shrink-0" />
               <div>
                 <div className="flex items-center space-x-1">
-                  <span className="text-slate-500 block text-[10px]">เราทำงานมาแล้ว</span>
-                  <span className="text-[9px] text-emerald-700 font-semibold">(นับตั้งแต่ 1 ม.ค. 69)</span>
+                  <span className="text-slate-600 font-medium block text-[10px]">เราทำงานมาแล้ว</span>
+                  <span className="text-[9px] text-emerald-700 font-semibold">(นับตั้งแต่ 1 ม.ค. 69 - จนถึงปัจจุบัน)</span>
                 </div>
-                <span className="font-bold text-emerald-700 text-sm">
-                  {safeDaysStats.currentSafeDays.toLocaleString()} วัน
-                </span>
+                <div className="flex items-baseline space-x-1">
+                  <span className="font-bold text-emerald-700 text-sm">
+                    {safeDaysStats.currentSafeDays.toLocaleString()}
+                  </span>
+                  <span className="text-[10px] text-emerald-800 font-semibold">วัน</span>
+                </div>
               </div>
             </div>
 
@@ -245,11 +248,7 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Logout Button */}
             {onLogout && (
               <button
-                onClick={() => {
-                  if (confirm('คุณต้องการออกจากระบบใช่หรือไม่?')) {
-                    onLogout();
-                  }
-                }}
+                onClick={onLogout}
                 className="inline-flex items-center space-x-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-medium px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
                 title="ออกจากระบบ"
               >

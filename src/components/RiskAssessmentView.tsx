@@ -33,6 +33,7 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RiskAssessment | null>(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<RiskAssessment | null>(null);
 
   // New Risk Form State
   const [activity, setActivity] = useState('');
@@ -78,7 +79,12 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
   };
 
   const handleDelete = (id: string) => {
-    onDeleteRisk(id);
+    const found = risks.find(r => r.id === id);
+    if (found) {
+      setDeleteConfirmItem(found);
+    } else {
+      onDeleteRisk(id);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -158,45 +164,45 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
         </button>
       </div>
 
-      {/* Risk Matrix Legend Cards */}
+      {/* Risk Matrix Legend Cards with Pastel Gradients */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 p-3 rounded-lg flex items-center space-x-3 shadow-2xs">
-          <div className="w-8 h-8 rounded bg-rose-100 border border-rose-200 flex items-center justify-center font-bold text-xs text-rose-700 shrink-0">
+        <div className="bg-gradient-to-br from-rose-50/90 via-pink-50/50 to-rose-100/40 border border-rose-200/80 p-3.5 rounded-xl flex items-center space-x-3 shadow-2xs hover:shadow-md transition-all">
+          <div className="w-9 h-9 rounded-xl bg-rose-100 border border-rose-200 flex items-center justify-center font-black text-xs text-rose-700 shrink-0 shadow-2xs">
             VH
           </div>
           <div>
-            <span className="text-xs font-bold text-rose-800 block">สูงมาก (Very High)</span>
-            <span className="text-[10px] text-slate-500">หยุดงานปรับปรุงทันที</span>
+            <span className="text-xs font-bold text-rose-900 block">สูงมาก (Very High)</span>
+            <span className="text-[10px] text-rose-700 font-medium">หยุดงานปรับปรุงทันที</span>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 p-3 rounded-lg flex items-center space-x-3 shadow-2xs">
-          <div className="w-8 h-8 rounded bg-amber-100 border border-amber-200 flex items-center justify-center font-bold text-xs text-amber-700 shrink-0">
+        <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-100/40 border border-amber-200/80 p-3.5 rounded-xl flex items-center space-x-3 shadow-2xs hover:shadow-md transition-all">
+          <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center font-black text-xs text-amber-800 shrink-0 shadow-2xs">
             H
           </div>
           <div>
-            <span className="text-xs font-bold text-amber-800 block">สูง (High Risk)</span>
-            <span className="text-[10px] text-slate-500">มีมาตรการเร่งด่วน</span>
+            <span className="text-xs font-bold text-amber-900 block">สูง (High Risk)</span>
+            <span className="text-[10px] text-amber-700 font-medium">มีมาตรการเร่งด่วน</span>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 p-3 rounded-lg flex items-center space-x-3 shadow-2xs">
-          <div className="w-8 h-8 rounded bg-sky-100 border border-sky-200 flex items-center justify-center font-bold text-xs text-sky-700 shrink-0">
+        <div className="bg-gradient-to-br from-sky-50/90 via-blue-50/50 to-sky-100/40 border border-sky-200/80 p-3.5 rounded-xl flex items-center space-x-3 shadow-2xs hover:shadow-md transition-all">
+          <div className="w-9 h-9 rounded-xl bg-sky-100 border border-sky-200 flex items-center justify-center font-black text-xs text-sky-700 shrink-0 shadow-2xs">
             M
           </div>
           <div>
-            <span className="text-xs font-bold text-sky-800 block">ปานกลาง (Medium)</span>
-            <span className="text-[10px] text-slate-500">เฝ้าระวังและควบคุม</span>
+            <span className="text-xs font-bold text-sky-900 block">ปานกลาง (Medium)</span>
+            <span className="text-[10px] text-sky-700 font-medium">เฝ้าระวังและควบคุม</span>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 p-3 rounded-lg flex items-center space-x-3 shadow-2xs">
-          <div className="w-8 h-8 rounded bg-emerald-100 border border-emerald-200 flex items-center justify-center font-bold text-xs text-emerald-700 shrink-0">
+        <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-emerald-100/40 border border-emerald-200/80 p-3.5 rounded-xl flex items-center space-x-3 shadow-2xs hover:shadow-md transition-all">
+          <div className="w-9 h-9 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center font-black text-xs text-emerald-700 shrink-0 shadow-2xs">
             L
           </div>
           <div>
-            <span className="text-xs font-bold text-emerald-800 block">ต่ำ (Low Risk)</span>
-            <span className="text-[10px] text-slate-500">ยอมรับได้/ปฏิบัติตาม SOP</span>
+            <span className="text-xs font-bold text-emerald-900 block">ต่ำ (Low Risk)</span>
+            <span className="text-[10px] text-emerald-700 font-medium">ยอมรับได้/ปฏิบัติตาม SOP</span>
           </div>
         </div>
       </div>
@@ -416,6 +422,47 @@ export const RiskAssessmentView: React.FC<RiskAssessmentViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {deleteConfirmItem && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center space-x-3 text-rose-600 mb-2">
+              <div className="p-2.5 bg-rose-100 rounded-full">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">ยืนยันการลบรายการประเมินความเสี่ยง</h3>
+                <p className="text-xs text-slate-500">คุณต้องการลบข้อมูลประเมินความเสี่ยงนี้ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 my-4 text-xs space-y-1">
+              <p className="text-slate-500 font-medium">รหัส: <span className="text-slate-800 font-bold font-mono">{deleteConfirmItem.id}</span></p>
+              <p className="text-slate-500 font-medium">งาน/กิจกรรม: <span className="text-slate-800 font-bold">{deleteConfirmItem.activity}</span></p>
+              <p className="text-slate-500 font-medium">อันตราย: <span className="text-slate-800 font-bold">{deleteConfirmItem.hazard}</span></p>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmItem(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={() => {
+                  onDeleteRisk(deleteConfirmItem.id);
+                  setDeleteConfirmItem(null);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
+              >
+                ยืนยันลบข้อมูล
+              </button>
+            </div>
           </div>
         </div>
       )}

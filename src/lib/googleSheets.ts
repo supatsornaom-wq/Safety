@@ -609,6 +609,128 @@ export const syncAllSHEDataToGoogleSheet = async (
   ];
   await writeSheetValues(accessToken, cleanId, 'ข่าวสารความปลอดภัย', newsValues);
 
+  // Apply automatic professional formatting & A4 landscape print layout to all tabs
+  await formatGoogleSheetTabs(accessToken, cleanId);
+
   const syncedAt = new Date().toLocaleString('th-TH');
   return { success: true, syncedAt };
+};
+
+/**
+ * Formats all tabs in Google Sheet with professional design and print setup (A4 Landscape, Fit to Width, Frozen Header, Auto Column Width)
+ */
+export const formatGoogleSheetTabs = async (
+  accessToken: string,
+  spreadsheetId: string
+): Promise<void> => {
+  try {
+    const cleanId = extractSpreadsheetId(spreadsheetId);
+    const metadata = await getSpreadsheetMetadata(accessToken, cleanId);
+
+    if (!metadata || !metadata.sheets || metadata.sheets.length === 0) return;
+
+    const requests: any[] = [];
+
+    metadata.sheets.forEach((sheet: any) => {
+      const sheetId = sheet.properties.sheetId;
+
+      // 1. Freeze top header row & Enable Grid Lines & Page Setup to A4 Landscape, Fit to Page Width
+      requests.push({
+        updateSheetProperties: {
+          properties: {
+            sheetId: sheetId,
+            gridProperties: {
+              frozenRowCount: 1,
+              showGridLines: true,
+            },
+            pageSetup: {
+              orientation: 'LANDSCAPE',
+              paperSize: 'A4',
+              fitToWidth: 1,
+              fitToHeight: 0,
+            },
+          },
+          fields: 'gridProperties(frozenRowCount,showGridLines),pageSetup(orientation,paperSize,fitToWidth,fitToHeight)',
+        },
+      });
+
+      // 2. Format Header Row (Row 0): Dark Emerald Green background (#064e3b), bold white text, centered, vertical middle, wrapped
+      requests.push({
+        repeatCell: {
+          range: {
+            sheetId: sheetId,
+            startRowIndex: 0,
+            endRowIndex: 1,
+          },
+          cell: {
+            userEnteredFormat: {
+              backgroundColor: { red: 0.02, green: 0.31, blue: 0.23 },
+              textFormat: {
+                bold: true,
+                foregroundColor: { red: 1.0, green: 1.0, blue: 1.0 },
+                fontSize: 10,
+                fontFamily: 'Sarabun',
+              },
+              alignment: 'CENTER',
+              verticalAlignment: 'MIDDLE',
+              wrapStrategy: 'WRAP',
+            },
+          },
+          fields: 'userEnteredFormat(backgroundColor,textFormat,alignment,verticalAlignment,wrapStrategy)',
+        },
+      });
+
+      // 3. Format Data Rows (Row 1 to 500): Font Sarabun 9.5pt, vertical middle, wrap strategy
+      requests.push({
+        repeatCell: {
+          range: {
+            sheetId: sheetId,
+            startRowIndex: 1,
+            endRowIndex: 500,
+          },
+          cell: {
+            userEnteredFormat: {
+              textFormat: {
+                fontSize: 9.5,
+                fontFamily: 'Sarabun',
+              },
+              verticalAlignment: 'MIDDLE',
+              wrapStrategy: 'WRAP',
+            },
+          },
+          fields: 'userEnteredFormat(textFormat,verticalAlignment,wrapStrategy)',
+        },
+      });
+
+      // 4. Auto-resize column widths across data columns
+      requests.push({
+        autoResizeDimensions: {
+          dimensions: {
+            sheetId: sheetId,
+            dimension: 'COLUMNS',
+            startIndex: 0,
+            endIndex: 25,
+          },
+        },
+      });
+    });
+
+    if (requests.length > 0) {
+      const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${cleanId}:batchUpdate`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requests }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        console.warn('Google Sheets batch formatting notice:', errText);
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to format Google Sheets tabs:', err);
+  }
 };

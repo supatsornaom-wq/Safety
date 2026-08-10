@@ -47,6 +47,18 @@ export const exportToStyledExcel = (
       <x:Name>SHE Report</x:Name>
       <x:WorksheetOptions>
        <x:DisplayGridlines/>
+       <x:FitToPage/>
+       <x:Print>
+        <x:FitWidth>1</x:FitWidth>
+        <x:FitHeight>0</x:FitHeight>
+        <x:ValidPrinterInfo/>
+        <x:PaperSizeIndex>9</x:PaperSizeIndex>
+        <x:HorizontalResolution>600</x:HorizontalResolution>
+        <x:VerticalResolution>600</x:VerticalResolution>
+       </x:Print>
+       <x:PageLayout>
+        <x:PageOrientation>Landscape</x:PageOrientation>
+       </x:PageLayout>
       </x:WorksheetOptions>
      </x:ExcelWorksheet>
     </x:ExcelWorksheets>
@@ -54,6 +66,22 @@ export const exportToStyledExcel = (
   </xml>
   <![endif]-->
   <style>
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+    @media print {
+      body {
+        margin: 0;
+        -webkit-print-color-adjust: exact;
+      }
+      table {
+        page-break-inside: auto;
+      }
+      tr {
+        page-break-inside: avoid;
+      }
+    }
     body {
       font-family: 'Sarabun', 'Segoe UI', Tahoma, sans-serif;
       margin: 15px;

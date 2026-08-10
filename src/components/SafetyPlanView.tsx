@@ -48,7 +48,8 @@ const CATEGORIES: SafetyPlanCategory[] = [
   'การปฏิบัติตามกฎหมาย (Legal Compliance Plan)',
   'การประเมินและควบคุมความเสี่ยง (Risk Control Plan)',
   'การควบคุมงานเสี่ยงสูง (Work Permit Plan)',
-  'การรณรงค์และกิจกรรม SHE (Campaign & Activity)'
+  'การรณรงค์และกิจกรรม SHE (Campaign & Activity)',
+  'การขยายผลและเรียนรู้จากบทเรียนอุบัติเหตุ (Yokoten Case & Lessons Learned)'
 ];
 
 const STATUS_LIST: SafetyPlanStatus[] = [
@@ -73,6 +74,7 @@ export const SafetyPlanView: React.FC<SafetyPlanViewProps> = ({
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SafetyPlanItem | null>(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<SafetyPlanItem | null>(null);
 
   // Form State
   const [formData, setFormData] = useState<Partial<SafetyPlanItem>>({
@@ -150,9 +152,14 @@ export const SafetyPlanView: React.FC<SafetyPlanViewProps> = ({
   };
 
   const handleDeletePlan = (id: string) => {
-    const updated = plans.filter(p => p.id !== id);
-    onUpdatePlans(updated);
-    SHEStorage.setSafetyPlans(updated);
+    const found = plans.find(p => p.id === id);
+    if (found) {
+      setDeleteConfirmItem(found);
+    } else {
+      const updated = plans.filter(p => p.id !== id);
+      onUpdatePlans(updated);
+      SHEStorage.setSafetyPlans(updated);
+    }
   };
 
   const handleToggleMonth = (monthNum: number) => {
@@ -326,58 +333,58 @@ export const SafetyPlanView: React.FC<SafetyPlanViewProps> = ({
           </div>
         </div>
 
-        {/* 5 Stat KPI Cards */}
+        {/* 5 Stat KPI Cards with Pastel Colors */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center justify-between">
+          <div className="bg-gradient-to-br from-indigo-50/90 via-purple-50/50 to-indigo-100/40 border border-indigo-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
             <div>
-              <span className="text-[11px] font-medium text-slate-500 block">แผนงานทั้งหมด</span>
-              <span className="text-xl font-black text-slate-900">{totalPlans} <span className="text-xs text-slate-500 font-normal">โครงการ</span></span>
+              <span className="text-[11px] font-bold text-indigo-700/80 block">แผนงานทั้งหมด</span>
+              <span className="text-xl font-black text-indigo-900">{totalPlans} <span className="text-xs text-indigo-600 font-medium">โครงการ</span></span>
             </div>
-            <div className="w-9 h-9 rounded-lg bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-600">
+            <div className="w-9 h-9 rounded-xl bg-indigo-100/80 border border-indigo-200 flex items-center justify-center text-indigo-700 shadow-2xs">
               <CalendarRange className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center justify-between">
+          <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-emerald-100/40 border border-emerald-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
             <div>
-              <span className="text-[11px] font-medium text-slate-500 block">เสร็จสิ้นแล้ว</span>
-              <span className="text-xl font-black text-emerald-700">{completedCount} <span className="text-xs text-slate-500 font-normal">โครงการ</span></span>
+              <span className="text-[11px] font-bold text-emerald-700/80 block">เสร็จสิ้นแล้ว</span>
+              <span className="text-xl font-black text-emerald-800">{completedCount} <span className="text-xs text-emerald-600 font-medium">โครงการ</span></span>
             </div>
-            <div className="w-9 h-9 rounded-lg bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-600">
+            <div className="w-9 h-9 rounded-xl bg-emerald-100/80 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-2xs">
               <CheckCircle2 className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center justify-between">
+          <div className="bg-gradient-to-br from-sky-50/90 via-blue-50/50 to-sky-100/40 border border-sky-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
             <div>
-              <span className="text-[11px] font-medium text-slate-500 block">กำลังดำเนินการ</span>
-              <span className="text-xl font-black text-indigo-700">{inProgressCount} <span className="text-xs text-slate-500 font-normal">โครงการ</span></span>
+              <span className="text-[11px] font-bold text-sky-700/80 block">กำลังดำเนินการ</span>
+              <span className="text-xl font-black text-sky-900">{inProgressCount} <span className="text-xs text-sky-600 font-medium">โครงการ</span></span>
             </div>
-            <div className="w-9 h-9 rounded-lg bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-600">
+            <div className="w-9 h-9 rounded-xl bg-sky-100/80 border border-sky-200 flex items-center justify-center text-sky-700 shadow-2xs">
               <Clock className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center justify-between">
+          <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-100/40 border border-amber-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
             <div>
-              <span className="text-[11px] font-medium text-slate-500 block">งบประมาณตั้ง/ใช้จริง</span>
-              <span className="text-sm font-bold text-amber-800 block">{(totalPlannedBudget / 1000).toFixed(0)}k / {(totalActualBudget / 1000).toFixed(0)}k <span className="text-[10px] text-slate-500 font-normal">บาท</span></span>
+              <span className="text-[11px] font-bold text-amber-800/80 block">งบประมาณตั้ง/ใช้จริง</span>
+              <span className="text-sm font-black text-amber-900 block">{(totalPlannedBudget / 1000).toFixed(0)}k / {(totalActualBudget / 1000).toFixed(0)}k <span className="text-[10px] text-amber-700 font-medium">บาท</span></span>
             </div>
-            <div className="w-9 h-9 rounded-lg bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-600">
+            <div className="w-9 h-9 rounded-xl bg-amber-100/80 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs">
               <DollarSign className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center justify-between col-span-2 sm:col-span-1">
+          <div className="bg-gradient-to-br from-teal-50/90 via-cyan-50/50 to-teal-100/40 border border-teal-200/80 p-3.5 rounded-xl flex items-center justify-between col-span-2 sm:col-span-1 shadow-2xs hover:shadow-md transition-all">
             <div className="w-full">
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-medium text-slate-500">ความคืบหน้าภาพรวม</span>
-                <span className="text-sm font-black text-emerald-700">{overallProgressAvg}%</span>
+                <span className="text-[11px] font-bold text-teal-800/80">ความคืบหน้าภาพรวม</span>
+                <span className="text-sm font-black text-teal-900">{overallProgressAvg}%</span>
               </div>
-              <div className="w-full bg-slate-200 rounded-full h-2 mt-2">
+              <div className="w-full bg-teal-200/60 rounded-full h-2 mt-2">
                 <div 
-                  className="bg-emerald-600 h-2 rounded-full transition-all duration-500" 
+                  className="bg-teal-600 h-2 rounded-full transition-all duration-500 shadow-2xs" 
                   style={{ width: `${Math.min(100, overallProgressAvg)}%` }}
                 ></div>
               </div>
@@ -923,6 +930,49 @@ export const SafetyPlanView: React.FC<SafetyPlanViewProps> = ({
               </div>
 
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {deleteConfirmItem && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center space-x-3 text-rose-600 mb-2">
+              <div className="p-2.5 bg-rose-100 rounded-full">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">ยืนยันการลบแผนงาน</h3>
+                <p className="text-xs text-slate-500">คุณต้องการลบแผนงานนี้ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 my-4 text-xs space-y-1">
+              <p className="text-slate-500 font-medium">ชื่อแผนงาน: <span className="text-slate-800 font-bold">{deleteConfirmItem.title}</span></p>
+              <p className="text-slate-500 font-medium">หมวดหมู่: <span className="text-slate-800 font-bold">{deleteConfirmItem.category}</span></p>
+              <p className="text-slate-500 font-medium">ผู้รับผิดชอบ: <span className="text-slate-800 font-bold">{deleteConfirmItem.responsiblePerson}</span></p>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmItem(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={() => {
+                  const updated = plans.filter(p => p.id !== deleteConfirmItem.id);
+                  onUpdatePlans(updated);
+                  SHEStorage.setSafetyPlans(updated);
+                  setDeleteConfirmItem(null);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
+              >
+                ยืนยันลบข้อมูล
+              </button>
+            </div>
           </div>
         </div>
       )}

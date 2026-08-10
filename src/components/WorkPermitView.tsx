@@ -6,6 +6,7 @@ import {
   CheckCircle2, 
   Clock, 
   ShieldAlert,
+  ShieldCheck,
   Flame,
   Building,
   Calendar,
@@ -38,6 +39,7 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<WorkPermit | null>(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<WorkPermit | null>(null);
 
   // Form State
   const [permitType, setPermitType] = useState<WorkPermitType>('งานที่เกิดความร้อนหรือประกายไฟ (Hot Work)');
@@ -88,7 +90,10 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
   };
 
   const handleDelete = (id: string) => {
-    if (onDeletePermit) {
+    const found = workPermits.find(p => p.id === id);
+    if (found) {
+      setDeleteConfirmItem(found);
+    } else if (onDeletePermit) {
       onDeletePermit(id);
     }
   };
@@ -246,6 +251,55 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
             <Plus className="w-4 h-4" />
             <span>ออกใบ Work Permit ใหม่</span>
           </button>
+        </div>
+      </div>
+
+      {/* Pastel KPI Stat Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-gradient-to-br from-sky-50/90 via-indigo-50/50 to-sky-100/40 border border-sky-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-sky-800/80 block">ใบอนุญาตทั้งหมด</span>
+            <span className="text-xl font-black text-sky-900">{filteredPermits.length} <span className="text-xs text-sky-600 font-medium">ฉบับ</span></span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-sky-100/80 border border-sky-200 flex items-center justify-center text-sky-700 shadow-2xs">
+            <FileCheck2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-emerald-100/40 border border-emerald-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-emerald-800/80 block">อนุมัติ/กำลังทำงาน</span>
+            <span className="text-xl font-black text-emerald-900">
+              {filteredPermits.filter(p => p.status === 'อนุมัติ/กำลังทำงาน').length} <span className="text-xs text-emerald-600 font-medium">ฉบับ</span>
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-emerald-100/80 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-2xs">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-100/40 border border-amber-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-amber-800/80 block">รออนุมัติ</span>
+            <span className="text-xl font-black text-amber-900">
+              {filteredPermits.filter(p => p.status === 'รออนุมัติ').length} <span className="text-xs text-amber-700 font-medium">ฉบับ</span>
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-amber-100/80 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-purple-50/90 via-indigo-50/50 to-purple-100/40 border border-purple-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-purple-800/80 block">ปิดใบงานแล้ว</span>
+            <span className="text-xl font-black text-purple-900">
+              {filteredPermits.filter(p => p.status === 'ปิดใบงานสำเร็จ').length} <span className="text-xs text-purple-600 font-medium">ฉบับ</span>
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-purple-100/80 border border-purple-200 flex items-center justify-center text-purple-700 shadow-2xs">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
@@ -477,6 +531,47 @@ export const WorkPermitView: React.FC<WorkPermitViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {deleteConfirmItem && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center space-x-3 text-rose-600 mb-2">
+              <div className="p-2.5 bg-rose-100 rounded-full">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">ยืนยันการลบใบอนุญาตทำงาน</h3>
+                <p className="text-xs text-slate-500">คุณต้องการลบข้อมูลใบอนุญาตนี้ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 my-4 text-xs space-y-1">
+              <p className="text-slate-500 font-medium">เลขที่ใบอนุญาต: <span className="text-slate-800 font-bold font-mono">{deleteConfirmItem.permitNo}</span></p>
+              <p className="text-slate-500 font-medium">ประเภทงาน: <span className="text-slate-800 font-bold">{deleteConfirmItem.permitType}</span></p>
+              <p className="text-slate-500 font-medium">สถานที่: <span className="text-slate-800 font-bold">{deleteConfirmItem.location}</span></p>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmItem(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={() => {
+                  if (onDeletePermit) onDeletePermit(deleteConfirmItem.id);
+                  setDeleteConfirmItem(null);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
+              >
+                ยืนยันลบข้อมูล
+              </button>
+            </div>
           </div>
         </div>
       )}

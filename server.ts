@@ -122,6 +122,112 @@ ${documentText || lawTitle}
   }
 });
 
+// API Endpoint for batch summarizing multiple imported legal items from files
+app.post("/api/legal/batch-summarize", async (req, res) => {
+  try {
+    const { items } = req.body;
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: "ไม่พบรายการกฎหมายเพื่อวิเคราะห์สรุป"
+      });
+    }
+
+    const ai = getGenAI();
+
+    const formattedItems = items.map((item, idx) => `
+--- รายการที่ ${idx + 1} [ID: ${item.id || idx}] ---
+ชื่อกฎหมาย: ${item.lawTitle || 'ไม่ระบุชื่อ'}
+หมวดหมู่เดิม: ${item.category || '-'}
+ข้อกำหนด/สาระสำคัญ: ${item.requirement || item.summary || item.lawTitle || '-'}
+ข้อสังเกตเดิม: ${item.observations || '-'}
+`).join('\n');
+
+    const prompt = `คุณคือผู้เชี่ยวชาญด้านกฎหมาย SHE (Safety, Health, Environment) และกฎหมายแรงงานไทย
+กรุณาอ่านข้อมูลรายการกฎหมายที่นำมาจากไฟล์นำเข้าข้อมูลทั้งหมดต่อไปนี้ (${items.length} รายการ) แล้ววิเคราะห์สรุปใจความสำคัญ คัดแยกหมวดหมู่กระทรวง และวิเคราะห์ออกมาเป็นรายการ "สิ่งที่บริษัทฯ จะต้องดำเนินการ (Company Compliance Action Items)" ให้กับกฎหมายทุกฉบับในรายการ
+
+รายการกฎหมายทั้งหมดจากไฟล์นำเข้า:
+${formattedItems}
+
+กรุณาวิเคราะห์แล้วส่งคำตอบกลับเป็น JSON ดังนี้:
+{
+  "summaries": [
+    {
+      "id": "ID ของรายการเดิมตรงตามอินพุต",
+      "title": "ชื่อกฎหมายอย่างเป็นทางการ",
+      "category": "หมวดหมู่กระทรวง เลือกเฉพาะจาก: 'กระทรวงแรงงาน', 'กระทรวงอุตสาหกรรม', 'กระทรวงสาธารณสุข', 'กระทรวงทรัพยากรธรรมชาติและสิ่งแวดล้อม', 'กระทรวงมหาดไทย', 'กระทรวงคมนาคม', 'กระทรวงพลังงาน'",
+      "lawSummary": "สรุปใจความสำคัญของกฎหมาย 2-3 บรรทัด",
+      "keyRequirements": "ข้อกำหนดสำคัญและขอบเขตข้อบังคับ",
+      "companyActionItems": [
+        {
+          "action": "สิ่งที่บริษัทฯ ต้องทำ (ข้อปฏิบัติบังคับ)",
+          "details": "รายละเอียดมาตรการ ขั้นตอน หรือสิ่งที่ต้องจัดเตรียม",
+          "priority": "สูง"
+        }
+      ],
+      "actionPlan": "แผนปฏิบัติการแนะนำสำหรับบริษัทฯ",
+      "responsible": "ผู้รับผิดชอบหลักที่แนะนำ (เช่น จป.วิชาชีพ, ฝ่ายวิศวกรรม)",
+      "observations": "ข้อสังเกต บทกำหนดโทษหากฝ่าฝืน"
+    }
+  ]
+}`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.6-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            summaries: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  category: { type: Type.STRING },
+                  lawSummary: { type: Type.STRING },
+                  keyRequirements: { type: Type.STRING },
+                  companyActionItems: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        action: { type: Type.STRING },
+                        details: { type: Type.STRING },
+                        priority: { type: Type.STRING },
+                      },
+                      required: ["action", "details"],
+                    },
+                  },
+                  actionPlan: { type: Type.STRING },
+                  responsible: { type: Type.STRING },
+                  observations: { type: Type.STRING },
+                },
+                required: ["id", "title", "category", "lawSummary", "companyActionItems"],
+              },
+            },
+          },
+          required: ["summaries"],
+        },
+      },
+    });
+
+    const resultText = response.text || "{}";
+    const data = JSON.parse(resultText);
+    return res.json({ success: true, data: data.summaries || [] });
+  } catch (err: any) {
+    console.error("Legal Batch Summarize AI Error:", err);
+    return res.status(500).json({
+      success: false,
+      error: err.message || "เกิดข้อผิดพลาดในการวิเคราะห์สรุปกลุ่มกฎหมายด้วย AI",
+    });
+  }
+});
+
 async function startServer() {
   // Setup Vite middleware for dev or static server for production
   if (process.env.NODE_ENV !== "production") {

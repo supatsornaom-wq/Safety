@@ -25,6 +25,7 @@ import {
 import { SafetyNewsArticle, NewsCategory, NewsPriority } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
 import { isDateMatchingSelection } from '../utils/dateUtils';
+import { YokotenFormModal, YokotenFormData } from './YokotenFormModal';
 
 interface SafetyNewsViewProps {
   selectedMonth?: string;
@@ -48,8 +49,12 @@ export const SafetyNewsView: React.FC<SafetyNewsViewProps> = ({
   // Modals
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [isYokotenModalOpen, setIsYokotenModalOpen] = useState(false);
+  const [editingYokotenData, setEditingYokotenData] = useState<Partial<YokotenFormData> | undefined>(undefined);
+  const [editingYokotenArticleId, setEditingYokotenArticleId] = useState<string | null>(null);
   const [editingArticle, setEditingArticle] = useState<SafetyNewsArticle | null>(null);
   const [viewingArticle, setViewingArticle] = useState<SafetyNewsArticle | null>(null);
+  const [deleteConfirmArticle, setDeleteConfirmArticle] = useState<SafetyNewsArticle | null>(null);
 
   // Form State
   const [title, setTitle] = useState('');
@@ -96,6 +101,60 @@ export const SafetyNewsView: React.FC<SafetyNewsViewProps> = ({
     setIsFormModalOpen(true);
   };
 
+  const handleOpenNewYokoten = () => {
+    setEditingYokotenData(undefined);
+    setEditingYokotenArticleId(null);
+    setIsYokotenModalOpen(true);
+  };
+
+  const handleOpenArticleYokoten = (article: SafetyNewsArticle) => {
+    setEditingYokotenArticleId(article.id);
+    if (article.yokotenData) {
+      setEditingYokotenData(article.yokotenData);
+    } else {
+      setEditingYokotenData({
+        headline: article.title,
+        companyName: article.author || 'SIRINAKORN.CO.,LTD',
+        incidentNarrative: article.content || article.summary,
+        photo1Url: article.imageUrl || '',
+      });
+    }
+    setIsYokotenModalOpen(true);
+  };
+
+  const handleSaveYokoten = (formData: YokotenFormData) => {
+    const isEditing = Boolean(editingYokotenArticleId);
+    const articleId = editingYokotenArticleId || `NEWS-YOKO-${Date.now()}`;
+    
+    const formattedContent = `${formData.incidentNarrative || ''}\n\n[สถานที่เกิดเหตุ]: ${formData.incidentLocation || '-'}\n[วันเวลาที่เกิดเหตุ]: ${formData.incidentDate || '-'}`;
+
+    const yokotenArticle: SafetyNewsArticle = {
+      id: articleId,
+      publishDate: new Date().toISOString().split('T')[0],
+      title: formData.headline || 'แบบฟอร์มถอดบทเรียนอุบัติเหตุ (Yokoten Case)',
+      category: 'เคสเรียนรู้และขยายผล (Yokoten Case)',
+      priority: 'สำคัญ (Important)',
+      author: formData.companyName || 'ทีมงาน จป.วิชาชีพ',
+      summary: formData.incidentNarrative
+        ? (formData.incidentNarrative.length > 180 ? formData.incidentNarrative.slice(0, 180) + '...' : formData.incidentNarrative)
+        : 'รายงานถอดบทเรียนอุบัติเหตุ Yokoten Case',
+      content: formattedContent,
+      imageUrl: formData.photo1Url || undefined,
+      views: 0,
+      isPinned: false,
+      yokotenData: formData,
+    };
+
+    if (isEditing) {
+      onUpdateNews(yokotenArticle);
+    } else {
+      onAddNews(yokotenArticle);
+    }
+
+    setIsYokotenModalOpen(false);
+    alert('บันทึกแบบฟอร์ม Yokoten Case เข้าสู่หน้ารายงานข่าวสารและความปลอดภัยเรียบร้อยแล้ว!');
+  };
+
   const handleOpenEdit = (article: SafetyNewsArticle) => {
     setEditingArticle(article);
     setTitle(article.title);
@@ -118,7 +177,12 @@ export const SafetyNewsView: React.FC<SafetyNewsViewProps> = ({
   };
 
   const handleDelete = (id: string) => {
-    onDeleteNews(id);
+    const found = newsList.find(n => n.id === id);
+    if (found) {
+      setDeleteConfirmArticle(found);
+    } else {
+      onDeleteNews(id);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -520,6 +584,16 @@ export const SafetyNewsView: React.FC<SafetyNewsViewProps> = ({
             <span>พิมพ์รายงาน PDF</span>
           </button>
 
+          {/* Yokoten Case Form & Poster */}
+          <button
+            onClick={handleOpenNewYokoten}
+            className="inline-flex items-center space-x-1.5 bg-lime-500 hover:bg-lime-400 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
+            title="เปิดแบบฟอร์มและพิมพ์โปสเตอร์ Yokoten Case ตามมาตรฐานรูปตัวอย่าง"
+          >
+            <Sparkles className="w-4 h-4 text-slate-950" />
+            <span>แบบฟอร์ม Yokoten Case (ตามภาพ)</span>
+          </button>
+
           {/* Create News Article */}
           <button
             onClick={handleOpenAdd}
@@ -559,6 +633,7 @@ export const SafetyNewsView: React.FC<SafetyNewsViewProps> = ({
             <option value="สาระน่ารู้ SHE (Safety Tips)">สาระน่ารู้ SHE (Safety Tips)</option>
             <option value="ข่าวสารและกิจกรรม (SHE News & Event)">ข่าวสารและกิจกรรม (SHE News & Event)</option>
             <option value="ประกาศนโยบาย (SHE Policy)">ประกาศนโยบาย (SHE Policy)</option>
+            <option value="เคสเรียนรู้และขยายผล (Yokoten Case)">เคสเรียนรู้และขยายผล (Yokoten Case)</option>
           </select>
 
           {/* Priority Filter */}
@@ -641,6 +716,16 @@ export const SafetyNewsView: React.FC<SafetyNewsViewProps> = ({
                   >
                     <Eye className="w-3.5 h-3.5" />
                   </button>
+
+                  {article.category.includes('Yokoten') && (
+                    <button
+                      onClick={() => handleOpenArticleYokoten(article)}
+                      title="เปิดโปสเตอร์แบบฟอร์ม Yokoten Case"
+                      className="p-1.5 bg-lime-100 hover:bg-lime-200 text-lime-800 rounded-lg transition-colors cursor-pointer flex items-center space-x-1"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
                   <button
                     onClick={() => handlePrintBulletin(article)}
@@ -780,6 +865,7 @@ export const SafetyNewsView: React.FC<SafetyNewsViewProps> = ({
                     <option value="สาระน่ารู้ SHE (Safety Tips)">สาระน่ารู้ SHE (Safety Tips)</option>
                     <option value="ข่าวสารและกิจกรรม (SHE News & Event)">ข่าวสารและกิจกรรม (SHE News & Event)</option>
                     <option value="ประกาศนโยบาย (SHE Policy)">ประกาศนโยบาย (SHE Policy)</option>
+                    <option value="เคสเรียนรู้และขยายผล (Yokoten Case)">เคสเรียนรู้และขยายผล (Yokoten Case)</option>
                   </select>
                 </div>
 
@@ -869,6 +955,60 @@ export const SafetyNewsView: React.FC<SafetyNewsViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Delete Confirm Modal */}
+      {deleteConfirmArticle && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center space-x-3 text-rose-600 mb-2">
+              <div className="p-2.5 bg-rose-100 rounded-full">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">ยืนยันการลบข่าวประกาศ</h3>
+                <p className="text-xs text-slate-500">คุณต้องการลบข่าวสารนี้ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 my-4 text-xs space-y-1">
+              <p className="text-slate-500 font-medium">หัวข้อข่าว: <span className="text-slate-800 font-bold">{deleteConfirmArticle.title}</span></p>
+              <p className="text-slate-500 font-medium">หมวดหมู่: <span className="text-slate-800 font-bold">{deleteConfirmArticle.category}</span></p>
+              <p className="text-slate-500 font-medium">วันที่ประกาศ: <span className="text-slate-800 font-bold">{deleteConfirmArticle.publishDate}</span></p>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmArticle(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={() => {
+                  onDeleteNews(deleteConfirmArticle.id);
+                  setDeleteConfirmArticle(null);
+                  if (viewingArticle?.id === deleteConfirmArticle.id) {
+                    setIsDetailModalOpen(false);
+                    setViewingArticle(null);
+                  }
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
+              >
+                ยืนยันลบข่าว
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Yokoten Case One-Pager Poster Modal */}
+      <YokotenFormModal
+        isOpen={isYokotenModalOpen}
+        onClose={() => setIsYokotenModalOpen(false)}
+        initialData={editingYokotenData}
+        onSave={handleSaveYokoten}
+      />
+
     </div>
   );
 };

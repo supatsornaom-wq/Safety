@@ -33,6 +33,8 @@ import {
   UserCheck,
   BarChart3,
   Truck,
+  MapPin,
+  Map,
 } from 'lucide-react';
 import {
   AccidentRecord,
@@ -43,7 +45,7 @@ import {
   LegalCompliance,
   SafetyTrainingRecord,
 } from '../types';
-import { calculateSafeWorkingDaysStats } from '../utils/dateUtils';
+import { calculateSafeWorkingDaysStats, TIME_PERIOD_CONFIGS, getTimePeriodKey } from '../utils/dateUtils';
 
 interface DashboardViewProps {
   selectedMonth: string;
@@ -68,6 +70,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   legals,
   trainings = [],
 }) => {
+  const [timePeriodGroupFilter, setTimePeriodGroupFilter] = useState<string>('ALL');
+  const [timePeriodChartMode, setTimePeriodChartMode] = useState<'SEVERITY' | 'FLEET'>('SEVERITY');
+
+  const getAccidentWorkGroupKey = (a: AccidentRecord): string => {
+    const f = (a.fleet || a.department || '').toLowerCase();
+    const cg = (a.contactGroup || '').toLowerCase();
+
+    if (f.includes('สระบุรี') || cg.includes('ภาคเหนือ')) return 'SARABURI';
+    if (f.includes('สุราษฎร์') || cg.includes('1.19.2566')) return 'SURAT';
+    if (f.includes('สงขลา')) return 'SONGKHLA';
+    if (f.includes('อากาศยาน') || cg.includes('อากาศยาน') || cg.includes('1.22.2566')) return 'AVIA';
+    return 'OTHER';
+  };
+
   // Filter helper based on selectedMonth ('ALL', '2026', '2025', '2024', or 'YYYY-MM' or 'ALL-MM')
   let filterYear = 'ALL';
   let filterMonth = 'ALL';
@@ -262,10 +278,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     categoryChartData.push({ category: 'ไม่มีอุบัติเหตุ', จำนวนครั้ง: 0 });
   }
 
-  // 3. Data for LTI vs NLTI Donut Chart
-  const ltiNltiData = [
-    { name: 'ถึงขั้นหยุดงาน (LTI)', value: ltiCount, color: '#f43f5e' }, // Rose
-    { name: 'ไม่หยุดงาน (NLTI)', value: nltiCount, color: '#f59e0b' }, // Amber
+  // 3. Data for Hazard Level Donut Chart (ประเภทอันตราย)
+  const hazardCounts: Record<string, number> = {
+    'ไม่มีผลกระทบ': 0,
+    'เล็กน้อย': 0,
+    'ปานกลาง': 0,
+    'รุนแรง': 0,
+  };
+
+  filteredAccidents.forEach(a => {
+    let level = a.hazardLevel;
+    if (!level) {
+      if (a.severity === 'LTI' || (a.damageCost && a.damageCost > 500000) || (a.fuelLeakLiters && a.fuelLeakLiters > 1000)) {
+        level = 'รุนแรง';
+      } else if ((a.damageCost && a.damageCost > 0) || (a.severity === 'NLTI' && a.faultStatus === 'ฝ่ายผิด')) {
+        level = 'ปานกลาง';
+      } else if (a.severity === 'NLTI') {
+        level = 'เล็กน้อย';
+      } else {
+        level = 'ไม่มีผลกระทบ';
+      }
+    }
+    if (hazardCounts[level] !== undefined) {
+      hazardCounts[level]++;
+    } else {
+      hazardCounts['ไม่มีผลกระทบ']++;
+    }
+  });
+
+  const hazardLevelData = [
+    { name: 'ไม่มีผลกระทบ', value: hazardCounts['ไม่มีผลกระทบ'], color: '#10b981', bgColor: 'bg-emerald-50', borderColor: 'border-emerald-200', textColor: 'text-emerald-800', dotColor: 'bg-emerald-500' },
+    { name: 'เล็กน้อย', value: hazardCounts['เล็กน้อย'], color: '#3b82f6', bgColor: 'bg-sky-50', borderColor: 'border-sky-200', textColor: 'text-sky-800', dotColor: 'bg-sky-500' },
+    { name: 'ปานกลาง', value: hazardCounts['ปานกลาง'], color: '#f59e0b', bgColor: 'bg-amber-50', borderColor: 'border-amber-200', textColor: 'text-amber-800', dotColor: 'bg-amber-500' },
+    { name: 'รุนแรง', value: hazardCounts['รุนแรง'], color: '#ef4444', bgColor: 'bg-rose-50', borderColor: 'border-rose-200', textColor: 'text-rose-800', dotColor: 'bg-rose-500' },
   ];
 
   // Colors for Category Bar Chart
@@ -320,6 +365,98 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   });
 
+  // 6. Data for Accident by Time Period Chart (สถิติอุบัติเหตุจำแนกตามช่วงเวลา)
+  const timePeriodAccidents = timePeriodGroupFilter === 'ALL'
+    ? filteredAccidents
+    : filteredAccidents.filter(a => getAccidentWorkGroupKey(a) === timePeriodGroupFilter);
+
+  const timePeriodChartData = TIME_PERIOD_CONFIGS.map(cfg => {
+    const periodAccs = timePeriodAccidents.filter(a => getTimePeriodKey(a.timePeriod, a.timeOfDay) === cfg.key);
+    const lti = periodAccs.filter(a => a.severity === 'LTI').length;
+    const nlti = periodAccs.filter(a => a.severity === 'NLTI').length;
+    const saraburi = periodAccs.filter(a => getAccidentWorkGroupKey(a) === 'SARABURI').length;
+    const surat = periodAccs.filter(a => getAccidentWorkGroupKey(a) === 'SURAT').length;
+    const songkhla = periodAccs.filter(a => getAccidentWorkGroupKey(a) === 'SONGKHLA').length;
+    const avia = periodAccs.filter(a => getAccidentWorkGroupKey(a) === 'AVIA').length;
+    const total = periodAccs.length;
+    const percent = timePeriodAccidents.length > 0 ? Math.round((total / timePeriodAccidents.length) * 100) : 0;
+    const damageCost = periodAccs.reduce((sum, a) => sum + (a.damageCost || 0), 0);
+    const lostDays = periodAccs.reduce((sum, a) => sum + (a.lostDays || 0), 0);
+
+    return {
+      periodKey: cfg.key,
+      timeLabel: cfg.label,
+      subLabel: cfg.subLabel,
+      'อุบัติเหตุรวม': total,
+      'อุบัติเหตุถึงขั้นหยุดงาน (LTI)': lti,
+      'อุบัติเหตุไม่หยุดงาน (NLTI)': nlti,
+      'กลุ่มงานสระบุรี (ภาคเหนือ)': saraburi,
+      'กลุ่มงานสุราษฎร์ธานี (ภาคใต้)': surat,
+      'กลุ่มงานสงขลา (ภาคใต้)': songkhla,
+      'กลุ่มงานน้ำมันอากาศยาน': avia,
+      'เปอร์เซ็นต์ (%)': percent,
+      'มูลค่าเสียหาย (บาท)': damageCost,
+      'วันสูญเสีย': lostDays,
+      color: cfg.color,
+      badgeBg: cfg.badgeBg,
+    };
+  });
+
+  const peakPeriodItem = [...timePeriodChartData].sort((a, b) => b['อุบัติเหตุรวม'] - a['อุบัติเหตุรวม'])[0];
+
+  // 7. Data for Accident by Province / Area Chart (สถิติการเกิดอุบัติเหตุรายจังหวัด/พื้นที่)
+  const provinceMap: { [key: string]: { total: number; lti: number; nlti: number; cost: number; lostDays: number } } = {};
+
+  filteredAccidents.forEach(a => {
+    let prov = a.province?.trim();
+    if (!prov || prov === '-' || prov === 'ไม่ระบุ') {
+      if (a.location?.includes('จ.')) {
+        prov = a.location.split('จ.')[1]?.trim().split(' ')[0] || '';
+      }
+    }
+    if (!prov || prov === '-' || prov === 'ไม่ระบุ') {
+      if (a.fleet?.includes('สระบุรี')) prov = 'สระบุรี';
+      else if (a.fleet?.includes('สุราษฎร์')) prov = 'สุราษฎร์ธานี';
+      else if (a.fleet?.includes('สงขลา')) prov = 'สงขลา';
+      else prov = 'อื่นๆ / ไม่ระบุ';
+    }
+
+    prov = prov.replace(/^จ\./, '').trim();
+
+    if (!provinceMap[prov]) {
+      provinceMap[prov] = { total: 0, lti: 0, nlti: 0, cost: 0, lostDays: 0 };
+    }
+    provinceMap[prov].total += 1;
+    if (a.severity === 'LTI') provinceMap[prov].lti += 1;
+    else provinceMap[prov].nlti += 1;
+    provinceMap[prov].cost += (a.damageCost || 0);
+    provinceMap[prov].lostDays += (a.lostDays || 0);
+  });
+
+  const provinceColorsList = ['#8b2671', '#9a3280', '#a83e8f', '#b64a9e', '#c456ad', '#cb68b7', '#d27ac0', '#d88cc9', '#de9ed2', '#e4b0db'];
+
+  const rawProvinceData = Object.keys(provinceMap).map((prov) => {
+    const item = provinceMap[prov];
+    const percent = filteredAccidents.length > 0 ? Math.round((item.total / filteredAccidents.length) * 100) : 0;
+    return {
+      province: prov,
+      'จำนวนครั้ง': item.total,
+      'LTI': item.lti,
+      'NLTI': item.nlti,
+      'เปอร์เซ็นต์ (%)': percent,
+      'มูลค่าเสียหาย': item.cost,
+      'วันสูญเสีย': item.lostDays,
+    };
+  }).sort((a, b) => b['จำนวนครั้ง'] - a['จำนวนครั้ง']);
+
+  const provinceChartData = rawProvinceData.length > 0 ? rawProvinceData : [
+    { province: 'สงขลา', 'จำนวนครั้ง': 0, 'LTI': 0, 'NLTI': 0, 'เปอร์เซ็นต์ (%)': 0, 'มูลค่าเสียหาย': 0, 'วันสูญเสีย': 0 },
+    { province: 'นครราชสีมา', 'จำนวนครั้ง': 0, 'LTI': 0, 'NLTI': 0, 'เปอร์เซ็นต์ (%)': 0, 'มูลค่าเสียหาย': 0, 'วันสูญเสีย': 0 },
+    { province: 'สระบุรี', 'จำนวนครั้ง': 0, 'LTI': 0, 'NLTI': 0, 'เปอร์เซ็นต์ (%)': 0, 'มูลค่าเสียหาย': 0, 'วันสูญเสีย': 0 },
+  ];
+
+  const topProvinceItem = provinceChartData[0];
+
   return (
     <div className="space-y-6 pb-12">
       
@@ -332,9 +469,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-center justify-between relative z-10">
             <div>
               <div className="flex items-center space-x-1.5 flex-wrap">
-                <p className="text-xs font-semibold text-emerald-900">เราทำงานมาแล้ว</p>
+                <p className="text-xs font-bold text-emerald-900">เราทำงานมาแล้ว</p>
                 <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded font-mono font-bold">
-                  นับตั้งแต่ {safeDaysStats.startDateFormattedShort}
+                  นับตั้งแต่ {safeDaysStats.startDateFormattedShort} - จนถึงปัจจุบัน
                 </span>
               </div>
               <h3 className="text-2xl font-black text-emerald-700 mt-1 drop-shadow-2xs">
@@ -345,7 +482,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>
                   {safeDaysStats.hasLtiReset 
                     ? `เริ่มนับใหม่หลัง LTI (${safeDaysStats.latestLtiDateFormatted})`
-                    : `เป้าหมายปี 2569: ${safeDaysMax.toLocaleString()} วัน`}
+                    : `สถิติสะสมต่อเนื่องปี 2569 (เป้าหมาย: ${safeDaysMax.toLocaleString()} วัน)`}
                 </span>
               </div>
             </div>
@@ -354,8 +491,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <div className="text-[10px] text-emerald-900/80 mt-3 pt-2 border-t border-emerald-200/60 flex justify-between items-center relative z-10">
-            <span>จุดเริ่มนับสถิติความปลอดภัย:</span>
-            <span className="font-bold text-emerald-800">{safeDaysStats.startDateFormattedThai}</span>
+            <span>ช่วงเวลาสะสมสถิติความปลอดภัย:</span>
+            <span className="font-bold text-emerald-800">{safeDaysStats.startDateFormattedThai} - จนถึงปัจจุบัน ({safeDaysStats.todayFormattedShort})</span>
           </div>
           <div className="w-full bg-emerald-200/60 rounded-full h-1.5 mt-2 relative z-10">
             <div className="bg-emerald-600 h-1.5 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, (safeDaysCurrent / safeDaysMax) * 100)}%` }}></div>
@@ -533,16 +670,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Chart 2: จำนวนสถิติอุบัติเหตุถึงขั้นหยุดงาน (LTI) และ ไม่หยุดงาน (NLTI) */}
+        {/* Chart 2: สัดส่วนประเภทอันตราย (Hazard Level Breakdown) */}
         <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="border-b border-slate-100 pb-3 mb-4">
               <h2 className="text-base font-bold text-slate-900 flex items-center">
                 <AlertOctagon className="w-5 h-5 text-rose-600 mr-2" />
-                สัดส่วนอุบัติเหตุ LTI vs NLTI
+                ประเภทอันตราย
               </h2>
               <p className="text-xs text-slate-500">
-                สถิติแยกตามความรุนแรง ({selectedMonth === 'ALL' ? 'ภาพรวมทั้งปี' : selectedMonth})
+                สัดส่วนแบ่งตามระดับอันตราย ({selectedMonth === 'ALL' ? 'ภาพรวมทั้งปี' : selectedMonth})
               </p>
             </div>
 
@@ -551,15 +688,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={ltiNltiData}
+                      data={hazardLevelData}
                       cx="50%"
                       cy="50%"
                       innerRadius={55}
                       outerRadius={80}
-                      paddingAngle={5}
+                      paddingAngle={4}
                       dataKey="value"
                     >
-                      {ltiNltiData.map((entry, index) => (
+                      {hazardLevelData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
@@ -583,22 +720,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
 
-          <div className="space-y-2 pt-3 border-t border-slate-100 text-xs">
-            <div className="flex items-center justify-between p-2 rounded-lg bg-rose-50 border border-rose-200">
-              <div className="flex items-center space-x-2">
-                <div className="w-3 h-3 rounded-full bg-rose-500"></div>
-                <span className="text-rose-800 font-medium">หยุดงาน (LTI - Lost Time Injury):</span>
+          <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 text-xs">
+            {hazardLevelData.map((item) => (
+              <div key={item.name} className={`flex items-center justify-between p-2 rounded-lg ${item.bgColor} border ${item.borderColor}`}>
+                <div className="flex items-center space-x-1.5">
+                  <div className={`w-2.5 h-2.5 rounded-full ${item.dotColor}`}></div>
+                  <span className={`${item.textColor} font-medium`}>{item.name}:</span>
+                </div>
+                <span className={`font-bold ${item.textColor}`}>{item.value} ครั้ง</span>
               </div>
-              <span className="font-bold text-rose-700">{ltiCount} ครั้ง</span>
-            </div>
-
-            <div className="flex items-center justify-between p-2 rounded-lg bg-amber-50 border border-amber-200">
-              <div className="flex items-center space-x-2">
-                <div className="w-3 h-3 rounded-full bg-amber-500"></div>
-                <span className="text-amber-800 font-medium">ไม่หยุดงาน (NLTI - Non Lost Time):</span>
-              </div>
-              <span className="font-bold text-amber-700">{nltiCount} ครั้ง</span>
-            </div>
+            ))}
           </div>
         </div>
 
@@ -876,6 +1007,266 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
+      </div>
+
+      {/* Row 2.5: กราฟสถิติอุบัติเหตุจำแนกตามช่วงเวลา (Accident by Time Period) */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 flex items-center">
+              <Clock className="w-5 h-5 text-indigo-600 mr-2 shrink-0" />
+              <span>สถิติอุบัติเหตุจำแนกตามช่วงเวลา (Accident by Time Period)</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              วิเคราะห์ช่วงเวลาเกิดอุบัติเหตุรายกลุ่มงาน/ฟลีท เพื่อบริหารจัดการความอ่อนล้าของพนักงานขับรถ (Driver Fatigue Management) และปรับแผนกะการเดินรถ
+            </p>
+          </div>
+          {peakPeriodItem && peakPeriodItem['อุบัติเหตุรวม'] > 0 && (
+            <div className="flex items-center space-x-1.5 bg-rose-50 border border-rose-200 text-rose-800 px-3.5 py-1.5 rounded-xl text-xs font-bold self-start lg:self-auto shrink-0 shadow-2xs">
+              <Zap className="w-4 h-4 text-rose-600 fill-rose-500 shrink-0" />
+              <span>ช่วงเวลาเสี่ยงสูงสุด: <strong className="text-rose-700">{peakPeriodItem.timeLabel}</strong> ({peakPeriodItem['อุบัติเหตุรวม']} ครั้ง / {peakPeriodItem['เปอร์เซ็นต์ (%)']}%)</span>
+            </div>
+          )}
+        </div>
+
+        {/* Filter Controls Bar for Work Groups & View Mode */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/80 p-3 rounded-xl border border-slate-100 mb-4">
+          {/* Work Group Selector */}
+          <div className="flex items-center space-x-1 overflow-x-auto pb-1 md:pb-0">
+            <span className="text-xs font-bold text-slate-600 mr-2 flex items-center shrink-0">
+              <Truck className="w-4 h-4 text-indigo-600 mr-1" />
+              เลือกกลุ่มงาน:
+            </span>
+            {[
+              { id: 'ALL', label: 'ทุกกลุ่มงาน' },
+              { id: 'SARABURI', label: 'สระบุรี (ภาคเหนือ)' },
+              { id: 'SURAT', label: 'สุราษฎร์ธานี (ภาคใต้)' },
+              { id: 'SONGKHLA', label: 'สงขลา (ภาคใต้)' },
+              { id: 'AVIA', label: 'น้ำมันอากาศยาน' },
+            ].map(group => (
+              <button
+                key={group.id}
+                onClick={() => setTimePeriodGroupFilter(group.id)}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                  timePeriodGroupFilter === group.id
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {group.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Chart Mode Toggle */}
+          <div className="flex items-center space-x-1 shrink-0 self-end md:self-auto">
+            <span className="text-xs font-medium text-slate-500 mr-1">มุมมองกราฟ:</span>
+            <button
+              onClick={() => setTimePeriodChartMode('SEVERITY')}
+              className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                timePeriodChartMode === 'SEVERITY'
+                  ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              แยก LTI / NLTI
+            </button>
+            <button
+              onClick={() => setTimePeriodChartMode('FLEET')}
+              className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                timePeriodChartMode === 'FLEET'
+                  ? 'bg-sky-600 text-white border-sky-700 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              จำแนกตามกลุ่มงาน
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Bar Chart Display (2 Columns) */}
+          <div className="lg:col-span-2 bg-slate-50/50 p-4 rounded-xl border border-slate-100">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold text-slate-700 flex items-center">
+                <BarChart3 className="w-4 h-4 text-sky-600 mr-1.5" />
+                {timePeriodChartMode === 'SEVERITY'
+                  ? 'จำนวนอุบัติเหตุ LTI / NLTI ตามช่วงเวลา'
+                  : 'จำนวนอุบัติเหตุจำแนกตามกลุ่มงาน/ฟลีท ในแต่ละช่วงเวลา'}
+                {timePeriodGroupFilter !== 'ALL' && (
+                  <span className="ml-2 text-indigo-600 font-normal">
+                    ({
+                      timePeriodGroupFilter === 'SARABURI' ? 'กลุ่มงานสระบุรี' :
+                      timePeriodGroupFilter === 'SURAT' ? 'กลุ่มงานสุราษฎร์ธานี' :
+                      timePeriodGroupFilter === 'SONGKHLA' ? 'กลุ่มงานสงขลา' : 'กลุ่มงานน้ำมันอากาศยาน'
+                    })
+                  </span>
+                )}
+              </span>
+              <span className="text-[11px] text-slate-500 font-medium">หน่วย: จำนวนครั้ง</span>
+            </div>
+            <div className="h-64 w-full pt-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={timePeriodChartData} margin={{ top: 15, right: 15, left: -10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="timeLabel" stroke="#475569" fontSize={11} tickLine={false} />
+                  <YAxis stroke="#64748b" fontSize={12} allowDecimals={false} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '10px', color: '#0f172a', boxShadow: '0 4px 10px rgba(0, 0, 0, 0.1)' }}
+                    itemStyle={{ fontSize: '12px' }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                  {timePeriodChartMode === 'SEVERITY' ? (
+                    <>
+                      <Bar dataKey="อุบัติเหตุถึงขั้นหยุดงาน (LTI)" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="อุบัติเหตุไม่หยุดงาน (NLTI)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                    </>
+                  ) : (
+                    <>
+                      <Bar dataKey="กลุ่มงานสระบุรี (ภาคเหนือ)" fill="#0284c7" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="กลุ่มงานสุราษฎร์ธานี (ภาคใต้)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="กลุ่มงานสงขลา (ภาคใต้)" fill="#10b981" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="กลุ่มงานน้ำมันอากาศยาน" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                    </>
+                  )}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Breakdown Cards & Risk Indicators (1 Column) */}
+          <div className="space-y-2.5 flex flex-col justify-center">
+            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center">
+              <ShieldAlert className="w-4 h-4 text-indigo-600 mr-1.5" />
+              สรุปสัดส่วนรายช่วงเวลา {timePeriodGroupFilter !== 'ALL' ? '(กรองเฉพาะกลุ่มงาน)' : '(ภาพรวมทุกกลุ่มงาน)'}
+            </h3>
+            {timePeriodChartData.map((item) => (
+              <div key={item.periodKey} className="p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-colors shadow-2xs flex flex-col justify-between space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: item.color }}></div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{item.timeLabel}</p>
+                      <p className="text-[10px] text-slate-500">{item.subLabel}</p>
+                    </div>
+                  </div>
+                  <div className="text-right flex items-center space-x-1.5">
+                    <span className="text-sm font-black text-slate-900">{item['อุบัติเหตุรวม']}</span>
+                    <span className="text-xs font-bold text-slate-500">ครั้ง</span>
+                    <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border ${item.badgeBg}`}>
+                      {item['เปอร์เซ็นต์ (%)']}%
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-[10px] text-slate-600 bg-slate-50 p-1.5 rounded-lg border border-slate-100 flex items-center justify-between flex-wrap gap-1">
+                  <span>สระบุรี: <strong className="text-sky-700">{item['กลุ่มงานสระบุรี (ภาคเหนือ)']}</strong></span>
+                  <span>สุราษฎร์: <strong className="text-amber-700">{item['กลุ่มงานสุราษฎร์ธานี (ภาคใต้)']}</strong></span>
+                  <span>สงขลา: <strong className="text-emerald-700">{item['กลุ่มงานสงขลา (ภาคใต้)']}</strong></span>
+                  <span>อากาศยาน: <strong className="text-purple-700">{item['กลุ่มงานน้ำมันอากาศยาน']}</strong></span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2.6: กราฟสถิติการเกิดอุบัติเหตุรายจังหวัด/พื้นที่ (Accident Statistics by Province/Area) */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 flex items-center">
+              <MapPin className="w-5 h-5 text-fuchsia-700 mr-2 shrink-0" />
+              <span>สถิติการเกิดอุบัติเหตุรายจังหวัด/พื้นที่</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              การกระจายตัวเชิงพื้นที่ของการเกิดอุบัติเหตุรายจังหวัด เพื่อการเฝ้าระวังจุดเสี่ยงเชิงรุก (Hotspot Risk Management)
+            </p>
+          </div>
+          {topProvinceItem && topProvinceItem['จำนวนครั้ง'] > 0 && (
+            <div className="flex items-center space-x-1.5 bg-fuchsia-50 border border-fuchsia-200 text-fuchsia-900 px-3.5 py-1.5 rounded-xl text-xs font-bold self-start sm:self-auto shrink-0 shadow-2xs">
+              <Map className="w-4 h-4 text-fuchsia-700 shrink-0" />
+              <span>พื้นที่เกิดอุบัติเหตุสูงสุด: <strong className="text-fuchsia-800">{topProvinceItem.province}</strong> ({topProvinceItem['จำนวนครั้ง']} ครั้ง / {topProvinceItem['เปอร์เซ็นต์ (%)']}%)</span>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Horizontal Bar Chart Display (2 Columns) */}
+          <div className="lg:col-span-2 bg-slate-50/50 p-4 rounded-xl border border-slate-100">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-bold text-slate-700 flex items-center">
+                <BarChart3 className="w-4 h-4 text-fuchsia-700 mr-1.5" />
+                กราฟแสดงจำนวนอุบัติเหตุสะสมแยกรายจังหวัด (เรียงลำดับจากมากไปน้อย)
+              </span>
+              <span className="text-[11px] text-slate-500 font-medium">หน่วย: จำนวนครั้ง</span>
+            </div>
+            <div className="h-80 w-full pt-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  layout="vertical"
+                  data={provinceChartData}
+                  margin={{ top: 10, right: 25, left: 20, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <XAxis type="number" stroke="#64748b" fontSize={11} allowDecimals={false} tickLine={false} />
+                  <YAxis
+                    type="category"
+                    dataKey="province"
+                    stroke="#334155"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={{ stroke: '#cbd5e1' }}
+                    width={110}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '10px', color: '#0f172a', boxShadow: '0 4px 10px rgba(0, 0, 0, 0.1)' }}
+                    itemStyle={{ fontSize: '12px' }}
+                    formatter={(val: any) => [`${val} ครั้ง`, 'จำนวนอุบัติเหตุ']}
+                  />
+                  <Bar dataKey="จำนวนครั้ง" fill="#8b2671" radius={[0, 4, 4, 0]} barSize={18}>
+                    {provinceChartData.map((entry, index) => {
+                      const colorIndex = Math.min(index, provinceColorsList.length - 1);
+                      return <Cell key={`cell-prov-${index}`} fill={provinceColorsList[colorIndex]} />;
+                    })}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Breakdown Cards & Province Summary List (1 Column) */}
+          <div className="space-y-2 flex flex-col justify-center">
+            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center">
+              <MapPin className="w-4 h-4 text-fuchsia-700 mr-1.5" />
+              อันดับสถิติอุบัติเหตุรายจังหวัด
+            </h3>
+            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+              {provinceChartData.map((item, idx) => (
+                <div key={item.province} className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-colors shadow-2xs flex items-center justify-between">
+                  <div className="flex items-center space-x-2.5">
+                    <span className="w-5 h-5 rounded-full bg-fuchsia-100 text-fuchsia-800 text-[10px] font-black flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{item.province}</p>
+                      <p className="text-[10px] text-slate-500">LTI: <strong className="text-rose-600">{item.LTI}</strong> | NLTI: <strong className="text-amber-600">{item.NLTI}</strong></p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="flex items-center space-x-1.5 justify-end">
+                      <span className="text-sm font-black text-slate-900">{item['จำนวนครั้ง']}</span>
+                      <span className="text-xs font-bold text-slate-500">ครั้ง</span>
+                      <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded border bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200">
+                        {item['เปอร์เซ็นต์ (%)']}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Row 3: Section สถิติการฝึกอบรมความปลอดภัย (Safety Training Statistics) */}

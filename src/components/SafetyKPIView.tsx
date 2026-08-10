@@ -34,6 +34,7 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SafetyKPI | null>(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<SafetyKPI | null>(null);
 
   // Form State
   const [monthName, setMonthName] = useState('ส.ค. 2026');
@@ -82,7 +83,12 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
   };
 
   const handleDelete = (monthKey: string) => {
-    onDeleteKPI(monthKey);
+    const found = kpis.find(k => k.month === monthKey);
+    if (found) {
+      setDeleteConfirmItem(found);
+    } else {
+      onDeleteKPI(monthKey);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -202,53 +208,61 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
         </div>
       </div>
 
-      {/* KPI Highlight Metrics */}
+      {/* KPI Highlight Metrics with Pastel Colors */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-2xs">
+        <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-emerald-100/40 border border-emerald-200/80 p-4 rounded-xl shadow-2xs hover:shadow-md transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 font-medium">ชั่วโมงทำงานปลอดภัยรวม</span>
-            <Award className="w-5 h-5 text-emerald-600" />
+            <span className="text-xs text-emerald-800/80 font-bold">ชั่วโมงทำงานปลอดภัยรวม</span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-2xs">
+              <Award className="w-4 h-4" />
+            </div>
           </div>
-          <h3 className="text-2xl font-black text-emerald-600 mt-2">
-            {totalSafeHours.toLocaleString()} <span className="text-xs font-normal text-slate-500">ชม.</span>
+          <h3 className="text-2xl font-black text-emerald-900 mt-2">
+            {totalSafeHours.toLocaleString()} <span className="text-xs font-medium text-emerald-700">ชม.</span>
           </h3>
-          <p className="text-[11px] text-slate-500 mt-1">เป้าหมายปี 2026: 1,000,000 ชม.</p>
+          <p className="text-[11px] text-emerald-700/90 font-medium mt-1">เป้าหมายปี 2026: 1,000,000 ชม.</p>
         </div>
 
-        <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-2xs">
+        <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-100/40 border border-amber-200/80 p-4 rounded-xl shadow-2xs hover:shadow-md transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 font-medium">อัตราความถี่อุบัติเหตุ (IFR)</span>
-            <BarChart2 className="w-5 h-5 text-amber-600" />
+            <span className="text-xs text-amber-800/80 font-bold">อัตราความถี่อุบัติเหตุ (IFR)</span>
+            <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs">
+              <BarChart2 className="w-4 h-4" />
+            </div>
           </div>
-          <h3 className="text-2xl font-black text-amber-600 mt-2">
-            {ifrRate} <span className="text-xs font-normal text-slate-500">/ล้าน ชม.</span>
+          <h3 className="text-2xl font-black text-amber-900 mt-2">
+            {ifrRate} <span className="text-xs font-medium text-amber-700">/ล้าน ชม.</span>
           </h3>
-          <p className="text-[11px] text-slate-500 mt-1">Injury Frequency Rate</p>
+          <p className="text-[11px] text-amber-700/90 font-medium mt-1">Injury Frequency Rate</p>
         </div>
 
-        <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-2xs">
+        <div className="bg-gradient-to-br from-sky-50/90 via-blue-50/50 to-sky-100/40 border border-sky-200/80 p-4 rounded-xl shadow-2xs hover:shadow-md transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 font-medium">ชั่วโมงการฝึกอบรมความปลอดภัย</span>
-            <BookOpen className="w-5 h-5 text-sky-600" />
+            <span className="text-xs text-sky-800/80 font-bold">ชั่วโมงการฝึกอบรมความปลอดภัย</span>
+            <div className="w-8 h-8 rounded-lg bg-sky-100 border border-sky-200 flex items-center justify-center text-sky-700 shadow-2xs">
+              <BookOpen className="w-4 h-4" />
+            </div>
           </div>
-          <h3 className="text-2xl font-black text-sky-600 mt-2">
-            {totalTrainingActual} <span className="text-xs font-normal text-slate-500">ชม.</span>
+          <h3 className="text-2xl font-black text-sky-900 mt-2">
+            {totalTrainingActual} <span className="text-xs font-medium text-sky-700">ชม.</span>
           </h3>
-          <p className="text-[11px] text-emerald-700 mt-1">
+          <p className="text-[11px] text-sky-700/90 font-medium mt-1">
             เป้าหมาย {totalTrainingTarget} ชม. ({Math.round((totalTrainingActual/totalTrainingTarget)*100)}% สำเร็จ)
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-2xs">
+        <div className="bg-gradient-to-br from-rose-50/90 via-pink-50/50 to-rose-100/40 border border-rose-200/80 p-4 rounded-xl shadow-2xs hover:shadow-md transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 font-medium">จำนวน LTI ทั้งปี</span>
-            <Target className="w-5 h-5 text-rose-600" />
+            <span className="text-xs text-rose-800/80 font-bold">จำนวน LTI ทั้งปี</span>
+            <div className="w-8 h-8 rounded-lg bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-700 shadow-2xs">
+              <Target className="w-4 h-4" />
+            </div>
           </div>
-          <h3 className="text-2xl font-black text-rose-600 mt-2">
-            {totalLTI} <span className="text-xs font-normal text-slate-500">ครั้ง</span>
+          <h3 className="text-2xl font-black text-rose-900 mt-2">
+            {totalLTI} <span className="text-xs font-medium text-rose-600">ครั้ง</span>
           </h3>
-          <p className="text-[11px] text-slate-500 mt-1">เป้าหมาย Zero LTI</p>
+          <p className="text-[11px] text-rose-700/90 font-medium mt-1">เป้าหมาย Zero LTI</p>
         </div>
 
       </div>
@@ -448,6 +462,46 @@ export const SafetyKPIView: React.FC<SafetyKPIViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {deleteConfirmItem && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center space-x-3 text-rose-600 mb-2">
+              <div className="p-2.5 bg-rose-100 rounded-full">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">ยืนยันการลบข้อมูล KPI</h3>
+                <p className="text-xs text-slate-500">คุณต้องการลบข้อมูล KPI ของเดือนนี้ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 my-4 text-xs space-y-1">
+              <p className="text-slate-500 font-medium">เดือน: <span className="text-slate-800 font-bold">{deleteConfirmItem.monthName} ({deleteConfirmItem.month})</span></p>
+              <p className="text-slate-500 font-medium">ชั่วโมงทำงานปลอดภัย: <span className="text-slate-800 font-bold">{deleteConfirmItem.safeManHours.toLocaleString()} ชม.</span></p>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmItem(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={() => {
+                  onDeleteKPI(deleteConfirmItem.month);
+                  setDeleteConfirmItem(null);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
+              >
+                ยืนยันลบข้อมูล
+              </button>
+            </div>
           </div>
         </div>
       )}

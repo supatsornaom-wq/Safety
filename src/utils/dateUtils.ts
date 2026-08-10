@@ -55,6 +55,8 @@ export interface SafeWorkingDaysStats {
   startDateStr: string;
   startDateFormattedThai: string;
   startDateFormattedShort: string;
+  todayFormattedShort: string;
+  todayFormattedThai: string;
   daysSinceStart: number;
   currentSafeDays: number;
   maxSafeDays: number;
@@ -64,20 +66,25 @@ export interface SafeWorkingDaysStats {
 }
 
 /**
- * Calculates safe working days statistics starting from 1 มกราคม 2569 (2026-01-01) or custom date
+ * Calculates safe working days statistics starting from 1 มกราคม 2569 (2026-01-01) or custom date until present
  */
 export const calculateSafeWorkingDaysStats = (
   accidents: AccidentRecord[] = [],
   overrideStartDateStr?: string
 ): SafeWorkingDaysStats => {
   const startDateStr = overrideStartDateStr || getSavedSafeDaysStartDate();
-  const startDateObj = new Date(startDateStr);
-  const todayObj = new Date();
+  const [sYear, sMonth, sDay] = startDateStr.split('-').map(Number);
+  const startDateObj = new Date(sYear, sMonth - 1, sDay);
 
-  // Days elapsed since start date (1 มกราคม 2569)
+  const now = new Date();
+  const todayObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  // Days elapsed since start date (นับตั้งแต่ 1 ม.ค. 69 จนถึงปัจจุบัน)
+  const diffMs = todayObj.getTime() - startDateObj.getTime();
   const daysSinceStart = Math.max(
     0,
-    Math.floor((todayObj.getTime() - startDateObj.getTime()) / (1000 * 60 * 60 * 24))
+    Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1
   );
 
   // Check for any LTI accidents occurring on or after start date
@@ -95,11 +102,13 @@ export const calculateSafeWorkingDaysStats = (
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
     );
     latestLtiDateStr = sortedLti[0].date;
-    const ltiDateObj = new Date(latestLtiDateStr);
+    const [lYear, lMonth, lDay] = latestLtiDateStr.split('-').map(Number);
+    const ltiDateObj = new Date(lYear, lMonth - 1, lDay);
 
+    const diffLtiMs = todayObj.getTime() - ltiDateObj.getTime();
     const daysSinceLti = Math.max(
       0,
-      Math.floor((todayObj.getTime() - ltiDateObj.getTime()) / (1000 * 60 * 60 * 24))
+      Math.floor(diffLtiMs / (1000 * 60 * 60 * 24))
     );
 
     currentSafeDays = daysSinceLti;
@@ -113,6 +122,8 @@ export const calculateSafeWorkingDaysStats = (
     startDateStr,
     startDateFormattedThai: formatThaiDate(startDateStr, false),
     startDateFormattedShort: formatThaiDate(startDateStr, true),
+    todayFormattedShort: formatThaiDate(todayStr, true),
+    todayFormattedThai: formatThaiDate(todayStr, false),
     daysSinceStart,
     currentSafeDays,
     maxSafeDays,
@@ -193,3 +204,78 @@ export const getFilterLabel = (selectedMonth: string = 'ALL'): string => {
 
   return 'แสดงข้อมูลตามเงื่อนไขที่เลือก';
 };
+
+export interface TimePeriodConfig {
+  key: string;
+  label: string;
+  shortLabel: string;
+  periodText: string;
+  subLabel: string;
+  color: string;
+  badgeBg: string;
+  barColor: string;
+}
+
+export const TIME_PERIOD_CONFIGS: TimePeriodConfig[] = [
+  {
+    key: '00:00-05:59',
+    label: '00:00 - 05:59 น.',
+    shortLabel: '00:00-05:59',
+    periodText: '00:00 - 05:59 น. (รอบดึก/เช้าตรู่)',
+    subLabel: 'รอบดึก / เช้าตรู่',
+    color: '#8b5cf6',
+    badgeBg: 'bg-purple-100 text-purple-800 border-purple-200',
+    barColor: '#8b5cf6',
+  },
+  {
+    key: '06:00-11:59',
+    label: '06:00 - 11:59 น.',
+    shortLabel: '06:00-11:59',
+    periodText: '06:00 - 11:59 น. (ช่วงเช้า/สาย)',
+    subLabel: 'ช่วงเช้า / สาย',
+    color: '#0284c7',
+    badgeBg: 'bg-sky-100 text-sky-800 border-sky-200',
+    barColor: '#0284c7',
+  },
+  {
+    key: '12:00-17:59',
+    label: '12:00 - 17:59 น.',
+    shortLabel: '12:00-17:59',
+    periodText: '12:00 - 17:59 น. (ช่วงบ่าย/เย็น)',
+    subLabel: 'ช่วงบ่าย / เย็น',
+    color: '#f59e0b',
+    badgeBg: 'bg-amber-100 text-amber-800 border-amber-200',
+    barColor: '#f59e0b',
+  },
+  {
+    key: '18:00-23:59',
+    label: '18:00 - 23:59 น.',
+    shortLabel: '18:00-23:59',
+    periodText: '18:00 - 23:59 น. (ช่วงค่ำ/กลางคืน)',
+    subLabel: 'ช่วงค่ำ / กลางคืน',
+    color: '#f43f5e',
+    badgeBg: 'bg-rose-100 text-rose-800 border-rose-200',
+    barColor: '#f43f5e',
+  },
+];
+
+export const getTimePeriodKey = (timePeriod?: string, timeOfDay?: string): string => {
+  if (timePeriod) {
+    if (timePeriod.includes('00:00') || timePeriod.includes('05:59') || timePeriod.includes('ดึก')) return '00:00-05:59';
+    if (timePeriod.includes('06:00') || timePeriod.includes('11:59') || timePeriod.includes('เช้า')) return '06:00-11:59';
+    if (timePeriod.includes('12:00') || timePeriod.includes('17:59') || timePeriod.includes('บ่าย')) return '12:00-17:59';
+    if (timePeriod.includes('18:00') || timePeriod.includes('23:59') || timePeriod.includes('ค่ำ') || timePeriod.includes('กลางคืน')) return '18:00-23:59';
+  }
+  if (timeOfDay && timeOfDay.includes(':')) {
+    const parts = timeOfDay.split(':');
+    const hour = parseInt(parts[0], 10);
+    if (!isNaN(hour)) {
+      if (hour >= 0 && hour < 6) return '00:00-05:59';
+      if (hour >= 6 && hour < 12) return '06:00-11:59';
+      if (hour >= 12 && hour < 18) return '12:00-17:59';
+      if (hour >= 18 && hour <= 23) return '18:00-23:59';
+    }
+  }
+  return '12:00-17:59';
+};
+

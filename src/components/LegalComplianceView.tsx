@@ -694,6 +694,55 @@ export const LegalComplianceView: React.FC<LegalComplianceViewProps> = ({
         </div>
       </div>
 
+      {/* Pastel KPI Stat Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-gradient-to-br from-sky-50/90 via-indigo-50/50 to-sky-100/40 border border-sky-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-sky-800/80 block">กฎหมายทั้งหมด</span>
+            <span className="text-xl font-black text-sky-900">{filteredAndSortedLegals.length} <span className="text-xs text-sky-600 font-medium">ฉบับ</span></span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-sky-100/80 border border-sky-200 flex items-center justify-center text-sky-700 shadow-2xs">
+            <Scale className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-emerald-100/40 border border-emerald-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-emerald-800/80 block">สอดคล้อง (Conform)</span>
+            <span className="text-xl font-black text-emerald-800">
+              {filteredAndSortedLegals.filter(l => l.status === 'สอดคล้อง').length} <span className="text-xs text-emerald-600 font-medium">ฉบับ</span>
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-emerald-100/80 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-2xs">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-100/40 border border-amber-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-amber-800/80 block">กำลังปรับปรุง</span>
+            <span className="text-xl font-black text-amber-900">
+              {filteredAndSortedLegals.filter(l => l.status === 'อยู่ระหว่างปรับปรุง').length} <span className="text-xs text-amber-700 font-medium">ฉบับ</span>
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-amber-100/80 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-rose-50/90 via-pink-50/50 to-rose-100/40 border border-rose-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-rose-800/80 block">ไม่สอดคล้อง</span>
+            <span className="text-xl font-black text-rose-900">
+              {filteredAndSortedLegals.filter(l => l.status === 'ไม่สอดคล้อง').length} <span className="text-xs text-rose-600 font-medium">ฉบับ</span>
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-rose-100/80 border border-rose-200 flex items-center justify-center text-rose-700 shadow-2xs">
+            <AlertOctagon className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
       {/* Filter, Search, Sort & Items Per Page Controls */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row gap-3 items-center justify-between shadow-2xs">
         

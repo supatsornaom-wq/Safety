@@ -55,9 +55,86 @@ export const LegalImportModal: React.FC<LegalImportModalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  const [isAiBatchSummarizing, setIsAiBatchSummarizing] = useState(false);
+  const [aiSuccessMsg, setAiSuccessMsg] = useState<string | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
+
+  const handleBatchAiSummarize = async () => {
+    const targetItems = parsedItems.filter(i => i.selected);
+    const itemsToProcess = targetItems.length > 0 ? targetItems : parsedItems;
+
+    if (itemsToProcess.length === 0) {
+      alert('ไม่พบรายการกฎหมายเพื่อวิเคราะห์สรุป');
+      return;
+    }
+
+    setIsAiBatchSummarizing(true);
+    setParseError(null);
+    setAiSuccessMsg(null);
+
+    try {
+      const response = await fetch('/api/legal/batch-summarize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: itemsToProcess.map(item => ({
+            id: item.id,
+            lawTitle: item.lawTitle,
+            requirement: item.requirement || item.summary,
+            category: item.category,
+            observations: item.observations || item.gapDetails,
+          }))
+        })
+      });
+
+      const resData = await response.json();
+      if (!resData.success) {
+        throw new Error(resData.error || 'เกิดข้อผิดพลาดในการวิเคราะห์สรุปด้วย AI');
+      }
+
+      const summaries = resData.data || [];
+      const summaryMap = new Map(summaries.map((s: any) => [s.id, s]));
+
+      setParsedItems(prevItems => prevItems.map(item => {
+        const aiSum = summaryMap.get(item.id) as any;
+        if (!aiSum) return item;
+
+        let formattedActions = '';
+        if (aiSum.companyActionItems && aiSum.companyActionItems.length > 0) {
+          formattedActions = aiSum.companyActionItems.map((act: any, idx: number) => 
+            `• [${act.priority || 'ปานกลาง'}] ${act.action}: ${act.details}`
+          ).join('\n');
+        }
+
+        const combinedObservations = formattedActions 
+          ? `[สิ่งที่บริษัทต้องทำโดย AI]:\n${formattedActions}${aiSum.observations ? `\n\n[ข้อสังเกต]: ${aiSum.observations}` : ''}`
+          : (aiSum.observations || item.observations);
+
+        return {
+          ...item,
+          lawTitle: aiSum.title || item.lawTitle,
+          category: (aiSum.category as LegalCategory) || item.category,
+          summary: aiSum.lawSummary || item.summary,
+          requirement: aiSum.keyRequirements || item.requirement,
+          observations: combinedObservations,
+          gapDetails: combinedObservations,
+          actionPlan: aiSum.actionPlan || item.actionPlan,
+          responsible: aiSum.responsible || item.responsible,
+          selected: true
+        };
+      }));
+
+      setAiSuccessMsg(`วิเคราะห์สรุปกฎหมายและสกัดรายการสิ่งที่บริษัทต้องทำด้วย AI สำเร็จแล้ว (${itemsToProcess.length} ฉบับ)`);
+    } catch (err: any) {
+      console.error('Batch AI summarize error:', err);
+      setParseError(err.message || 'ไม่สามารถวิเคราะห์สรุปด้วย AI ได้');
+    } finally {
+      setIsAiBatchSummarizing(false);
+    }
+  };
 
   const handleFileChange = async (selectedFile: File, sheetName?: string) => {
     setFile(selectedFile);
@@ -384,6 +461,25 @@ export const LegalImportModal: React.FC<LegalImportModalProps> = ({
                   </div>
 
                   <button
+                    onClick={handleBatchAiSummarize}
+                    disabled={isAiBatchSummarizing}
+                    className="inline-flex items-center space-x-1.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs px-3.5 py-1.5 rounded-lg transition-all cursor-pointer font-bold shadow-xs disabled:opacity-50"
+                    title="ใช้ AI อ่านเนื้อหากฎหมายทุกฉบับในไฟล์ สรุปใจความสำคัญ และสกัดสิ่งที่บริษัทต้องทำโดยอัตโนมัติ"
+                  >
+                    {isAiBatchSummarizing ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-300" />
+                        <span>AI กำลังสรุปกฎหมายทุกฉบับ...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+                        <span>AI สรุปกฎหมาย & สิ่งที่บริษัทต้องทำ (ทุกฉบับ)</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
                     onClick={handleAutoCategorizeAll}
                     className="inline-flex items-center space-x-1 bg-white hover:bg-slate-100 text-sky-700 border border-sky-300 text-xs px-3 py-1.5 rounded-lg transition-colors cursor-pointer font-semibold shadow-2xs"
                     title="วิเคราะห์และคัดแยกหมวดหมู่กระทรวงจากชื่อกฎหมายและสาระสำคัญด้วยความแม่นยำสูง"
@@ -419,6 +515,21 @@ export const LegalImportModal: React.FC<LegalImportModalProps> = ({
                 </div>
 
               </div>
+
+              {aiSuccessMsg && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center justify-between shadow-2xs">
+                  <div className="flex items-center space-x-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="font-bold">{aiSuccessMsg}</span>
+                  </div>
+                  <button 
+                    onClick={() => setAiSuccessMsg(null)}
+                    className="text-emerald-700 hover:text-emerald-900 font-bold text-xs"
+                  >
+                    ปิด
+                  </button>
+                </div>
+              )}
 
               {/* Table Container */}
               <div className="border border-slate-200 rounded-xl overflow-hidden max-h-[52vh] overflow-y-auto bg-white shadow-xs">

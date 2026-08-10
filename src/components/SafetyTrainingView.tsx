@@ -47,6 +47,7 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SafetyTrainingRecord | null>(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<SafetyTrainingRecord | null>(null);
 
   // Trainees Management Modal
   const [traineeModalItem, setTraineeModalItem] = useState<SafetyTrainingRecord | null>(null);
@@ -112,7 +113,12 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
 
   // Handlers for Add/Edit Training Record
   const handleDeleteCourse = (id: string) => {
-    onDeleteTraining(id);
+    const found = trainings.find(t => t.id === id);
+    if (found) {
+      setDeleteConfirmItem(found);
+    } else {
+      onDeleteTraining(id);
+    }
   };
 
   const handleOpenAdd = () => {
@@ -750,48 +756,48 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
         </div>
       </div>
 
-      {/* KPI Cards Bar */}
+      {/* KPI Cards Bar with Pastel Colors */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
+        <div className="bg-gradient-to-br from-sky-50/90 via-indigo-50/50 to-sky-100/40 border border-sky-200/80 rounded-xl p-4 flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
           <div>
-            <p className="text-xs font-medium text-slate-500">หลักสูตรจัดอบรมรวม</p>
-            <h3 className="text-2xl font-black text-slate-900 mt-1">{totalCourses} <span className="text-xs font-normal text-slate-500">หลักสูตร</span></h3>
-            <p className="text-[11px] text-emerald-600 mt-1 font-medium">เสร็จสิ้น {completedTrainings.length} หลักสูตร</p>
+            <p className="text-xs font-bold text-sky-800/80">หลักสูตรจัดอบรมรวม</p>
+            <h3 className="text-2xl font-black text-sky-900 mt-1">{totalCourses} <span className="text-xs font-medium text-sky-700">หลักสูตร</span></h3>
+            <p className="text-[11px] text-sky-700 mt-1 font-medium">เสร็จสิ้น {completedTrainings.length} หลักสูตร</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600">
+          <div className="w-10 h-10 rounded-xl bg-sky-100/80 border border-sky-200 flex items-center justify-center text-sky-700 shadow-2xs">
             <GraduationCap className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
+        <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-emerald-100/40 border border-emerald-200/80 rounded-xl p-4 flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
           <div>
-            <p className="text-xs font-medium text-slate-500">ชั่วโมงอบรมสะสมรวม</p>
-            <h3 className="text-2xl font-black text-emerald-600 mt-1">{totalHours.toLocaleString()} <span className="text-xs font-normal text-slate-500">คน-ชม.</span></h3>
-            <p className="text-[11px] text-slate-500 mt-1">Man-Hours Trained</p>
+            <p className="text-xs font-bold text-emerald-800/80">ชั่วโมงอบรมสะสมรวม</p>
+            <h3 className="text-2xl font-black text-emerald-900 mt-1">{totalHours.toLocaleString()} <span className="text-xs font-medium text-emerald-700">คน-ชม.</span></h3>
+            <p className="text-[11px] text-emerald-700 mt-1 font-medium">Man-Hours Trained</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+          <div className="w-10 h-10 rounded-xl bg-emerald-100/80 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-2xs">
             <Clock className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
+        <div className="bg-gradient-to-br from-purple-50/90 via-indigo-50/50 to-purple-100/40 border border-purple-200/80 rounded-xl p-4 flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
           <div>
-            <p className="text-xs font-medium text-slate-500">ผู้ผ่านการอบรมรวม</p>
-            <h3 className="text-2xl font-black text-purple-600 mt-1">{totalTrainedPeople.toLocaleString()} <span className="text-xs font-normal text-slate-500">คน</span></h3>
-            <p className="text-[11px] text-purple-600 mt-1 font-medium">ได้รับการพัฒนาทักษะ</p>
+            <p className="text-xs font-bold text-purple-800/80">ผู้ผ่านการอบรมรวม</p>
+            <h3 className="text-2xl font-black text-purple-900 mt-1">{totalTrainedPeople.toLocaleString()} <span className="text-xs font-medium text-purple-700">คน</span></h3>
+            <p className="text-[11px] text-purple-700 mt-1 font-medium">ได้รับการพัฒนาทักษะ</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-600">
+          <div className="w-10 h-10 rounded-xl bg-purple-100/80 border border-purple-200 flex items-center justify-center text-purple-700 shadow-2xs">
             <Users className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between shadow-xs">
+        <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-100/40 border border-amber-200/80 rounded-xl p-4 flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
           <div>
-            <p className="text-xs font-medium text-slate-500">อัตราผ่านประสิทธิผลเฉลี่ย</p>
-            <h3 className="text-2xl font-black text-amber-600 mt-1">{avgPassRate}%</h3>
-            <p className="text-[11px] text-amber-600 mt-1 font-medium">ประเมินหลังการอบรม</p>
+            <p className="text-xs font-bold text-amber-800/80">อัตราผ่านประสิทธิผลเฉลี่ย</p>
+            <h3 className="text-2xl font-black text-amber-900 mt-1">{avgPassRate}%</h3>
+            <p className="text-[11px] text-amber-700 mt-1 font-medium">ประเมินหลังการอบรม</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+          <div className="w-10 h-10 rounded-xl bg-amber-100/80 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs">
             <Award className="w-5 h-5" />
           </div>
         </div>
@@ -1500,6 +1506,47 @@ export const SafetyTrainingView: React.FC<SafetyTrainingViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {deleteConfirmItem && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center space-x-3 text-rose-600 mb-2">
+              <div className="p-2.5 bg-rose-100 rounded-full">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">ยืนยันการลบหลักสูตรอบรม</h3>
+                <p className="text-xs text-slate-500">คุณต้องการลบข้อมูลหลักสูตรนี้ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 my-4 text-xs space-y-1">
+              <p className="text-slate-500 font-medium">ชื่อหลักสูตร: <span className="text-slate-800 font-bold">{deleteConfirmItem.courseName}</span></p>
+              <p className="text-slate-500 font-medium">วิทยากร: <span className="text-slate-800 font-bold">{deleteConfirmItem.trainer}</span></p>
+              <p className="text-slate-500 font-medium">วันที่อบรม: <span className="text-slate-800 font-bold">{deleteConfirmItem.trainingDate}</span></p>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmItem(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={() => {
+                  onDeleteTraining(deleteConfirmItem.id);
+                  setDeleteConfirmItem(null);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
+              >
+                ยืนยันลบข้อมูล
+              </button>
+            </div>
           </div>
         </div>
       )}

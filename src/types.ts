@@ -122,6 +122,9 @@ export interface SafetyInspection {
   scorePercentage: number;
   findingDetails: string;
   status: StatusType;
+  itemStatuses?: Record<string, 'PASS' | 'FAIL' | 'NA'>;
+  itemNotes?: Record<string, string>;
+  checklistCategories?: InspectionChecklistCategory[];
 }
 
 export interface WorkPermit {
@@ -192,7 +195,8 @@ export type NewsCategory =
   | 'กฎหมาย/ระเบียบใหม่ (SHE Laws)' 
   | 'สาระน่ารู้ SHE (Safety Tips)' 
   | 'ข่าวสารและกิจกรรม (SHE News & Event)' 
-  | 'ประกาศนโยบาย (SHE Policy)';
+  | 'ประกาศนโยบาย (SHE Policy)'
+  | 'เคสเรียนรู้และขยายผล (Yokoten Case)';
 
 export type NewsPriority = 'ด่วนมาก (Urgent)' | 'สำคัญ (Important)' | 'ทั่วไป (Normal)';
 
@@ -209,6 +213,7 @@ export interface SafetyNewsArticle {
   attachmentUrl?: string;
   views?: number;
   isPinned?: boolean;
+  yokotenData?: any;
 }
 
 export type SafetyPlanCategory = 
@@ -217,7 +222,8 @@ export type SafetyPlanCategory =
   | 'การปฏิบัติตามกฎหมาย (Legal Compliance Plan)'
   | 'การประเมินและควบคุมความเสี่ยง (Risk Control Plan)'
   | 'การควบคุมงานเสี่ยงสูง (Work Permit Plan)'
-  | 'การรณรงค์และกิจกรรม SHE (Campaign & Activity)';
+  | 'การรณรงค์และกิจกรรม SHE (Campaign & Activity)'
+  | 'การขยายผลและเรียนรู้จากบทเรียนอุบัติเหตุ (Yokoten Case & Lessons Learned)';
 
 export type SafetyPlanStatus = 'เสร็จสิ้น' | 'กำลังดำเนินการ' | 'ตามแผน' | 'ล่าช้า' | 'ยกเลิก';
 

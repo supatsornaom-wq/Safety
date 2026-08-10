@@ -6,6 +6,7 @@ import {
   CheckCircle2, 
   Clock, 
   Building, 
+  Truck,
   Pencil, 
   Trash2,
   FileSpreadsheet,
@@ -17,7 +18,12 @@ import {
   Download,
   ShieldCheck,
   Sparkles,
-  RotateCcw
+  RotateCcw,
+  Check,
+  XCircle,
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { SafetyInspection, InspectionChecklistCategory } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
@@ -91,6 +97,14 @@ const BLANK_CHECKLIST_ITEMS = [
       '7.2 พนักงานได้รับการสื่อสารข้อมูลแจ้งเตือนอันตราย (Safety Alert) และระเบียบปฏิบัติใหม่',
       '7.3 มีการพูดคุยความปลอดภัยก่อนเริ่มงาน (Safety Talk / Talk Meeting / KYT) เป็นประจำ'
     ]
+  },
+  {
+    category: '8. หมวดการขยายผลและเรียนรู้จากบทเรียนอุบัติเหตุ (Yokoten Case & Incident Lessons Learned)',
+    items: [
+      '8.1 มีการนำบทเรียนอุบัติเหตุและเคสการขยายผล (Yokoten Case) มาทบทวนอบรมพนักงานก่อนเริ่มงาน',
+      '8.2 มีการสำรวจและประเมินจุดเสี่ยงในพื้นที่ปฏิบัติงานเพื่อป้องกันเหตุเกิดซ้ำตามแนวทาง Yokoten',
+      '8.3 มีการบันทึกติดตามมาตรการป้องกันและแก้ไขปรับปรุงอย่างต่อเนื่อง'
+    ]
   }
 ];
 
@@ -142,6 +156,8 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
     setEditingCatId(null);
     setEditingCatName('');
   };
+
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<SafetyInspection | null>(null);
 
   const handleDeleteCategory = (catId: string) => {
     const updated = checklistCategories.filter(c => c.id !== catId);
@@ -199,11 +215,89 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
   // Form State
   const [area, setArea] = useState('');
   const [inspector, setInspector] = useState('คณะกรรมการ คปอ.');
-  const [category, setCategory] = useState('การตรวจความปลอดภัยประจำเดือน (Monthly Safety Audit)');
+  const [category, setCategory] = useState('การตรวจประจำวัน');
   const [totalCheck, setTotalCheck] = useState(40);
   const [passCheck, setPassCheck] = useState(38);
   const [findingDetails, setFindingDetails] = useState('');
   const [status, setStatus] = useState<'ดำเนินการเสร็จสิ้น' | 'กำลังดำเนินการ'>('ดำเนินการเสร็จสิ้น');
+
+  // Interactive Checklist Ticking State inside Modal
+  const [itemStatuses, setItemStatuses] = useState<Record<string, 'PASS' | 'FAIL' | 'NA'>>({});
+  const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
+  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+
+  // Recalculate total, passed, score, and findings from ticked checklist items
+  const recalculateChecklist = (
+    statuses: Record<string, 'PASS' | 'FAIL' | 'NA'>,
+    notes: Record<string, string>
+  ) => {
+    let total = 0;
+    let pass = 0;
+    const failedItemsList: string[] = [];
+
+    checklistCategories.forEach((cat, cIdx) => {
+      cat.items.forEach((itemText, iIdx) => {
+        const key = `${cIdx}-${iIdx}`;
+        const st = statuses[key] || 'PASS';
+        if (st === 'PASS') {
+          total += 1;
+          pass += 1;
+        } else if (st === 'FAIL') {
+          total += 1;
+          const noteText = notes[key] ? ` (${notes[key]})` : '';
+          failedItemsList.push(`[${cat.category.split(' ')[0]}] ${itemText}${noteText}`);
+        }
+        // 'NA' items are skipped from total evaluated items
+      });
+    });
+
+    setTotalCheck(total);
+    setPassCheck(pass);
+
+    if (failedItemsList.length > 0) {
+      setFindingDetails(
+        `พบรายการไม่ผ่านเกณฑ์ ${failedItemsList.length} รายการ:\n` +
+        failedItemsList.map((item, idx) => `${idx + 1}. ${item}`).join('\n')
+      );
+    } else {
+      setFindingDetails('ตรวจประเมินเรียบร้อย ผ่านเกณฑ์ตามแบบฟอร์ม ไม่พบข้อบกพร่อง');
+    }
+  };
+
+  const handlePassAllChecklist = () => {
+    const newStatuses: Record<string, 'PASS' | 'FAIL' | 'NA'> = {};
+    checklistCategories.forEach((cat, cIdx) => {
+      cat.items.forEach((_, iIdx) => {
+        newStatuses[`${cIdx}-${iIdx}`] = 'PASS';
+      });
+    });
+    setItemStatuses(newStatuses);
+    recalculateChecklist(newStatuses, itemNotes);
+  };
+
+  const handleResetChecklistStatus = () => {
+    const newStatuses: Record<string, 'PASS' | 'FAIL' | 'NA'> = {};
+    checklistCategories.forEach((cat, cIdx) => {
+      cat.items.forEach((_, iIdx) => {
+        newStatuses[`${cIdx}-${iIdx}`] = 'PASS';
+      });
+    });
+    setItemStatuses(newStatuses);
+    setItemNotes({});
+    recalculateChecklist(newStatuses, {});
+  };
+
+  const handleSetItemStatus = (key: string, newStatus: 'PASS' | 'FAIL' | 'NA') => {
+    const newStatuses = { ...itemStatuses, [key]: newStatus };
+    setItemStatuses(newStatuses);
+    recalculateChecklist(newStatuses, itemNotes);
+  };
+
+  const handleSetItemNote = (key: string, note: string) => {
+    const newNotes = { ...itemNotes, [key]: note };
+    setItemNotes(newNotes);
+    recalculateChecklist(itemStatuses, newNotes);
+  };
 
   const filteredInspections = inspections.filter(i => {
     const matchMonth = isDateMatchingSelection(i.date, i.month, selectedMonth);
@@ -219,11 +313,20 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
     setEditingItem(null);
     setArea('');
     setInspector('คณะกรรมการ คปอ.');
-    setCategory('การตรวจความปลอดภัยประจำเดือน (Monthly Safety Audit)');
-    setTotalCheck(40);
-    setPassCheck(38);
-    setFindingDetails('');
+    setCategory('การตรวจประจำวัน');
     setStatus('ดำเนินการเสร็จสิ้น');
+
+    // Initialize all checklist items to PASS
+    const initialStatuses: Record<string, 'PASS' | 'FAIL' | 'NA'> = {};
+    checklistCategories.forEach((cat, cIdx) => {
+      cat.items.forEach((_, iIdx) => {
+        initialStatuses[`${cIdx}-${iIdx}`] = 'PASS';
+      });
+    });
+    setItemStatuses(initialStatuses);
+    setItemNotes({});
+    recalculateChecklist(initialStatuses, {});
+
     setIsModalOpen(true);
   };
 
@@ -236,17 +339,33 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
     setPassCheck(item.passCheck);
     setFindingDetails(item.findingDetails);
     setStatus(item.status);
+
+    // Initialize default statuses for editing
+    const initialStatuses: Record<string, 'PASS' | 'FAIL' | 'NA'> = {};
+    checklistCategories.forEach((cat, cIdx) => {
+      cat.items.forEach((_, iIdx) => {
+        initialStatuses[`${cIdx}-${iIdx}`] = 'PASS';
+      });
+    });
+    setItemStatuses(initialStatuses);
+    setItemNotes({});
+
     setIsModalOpen(true);
   };
 
   const handleDelete = (id: string) => {
-    onDeleteInspection(id);
+    const found = inspections.find(i => i.id === id);
+    if (found) {
+      setDeleteConfirmItem(found);
+    } else {
+      onDeleteInspection(id);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!area || !findingDetails) {
-      alert('กรุณากรอกพื้นที่ที่ตรวจและรายละเอียดข้อพบเห็น');
+      alert('กรุณากรอกทะเบียนรถ และรายละเอียดข้อพบเห็น');
       return;
     }
 
@@ -263,6 +382,9 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
         scorePercentage,
         findingDetails,
         status,
+        itemStatuses,
+        itemNotes,
+        checklistCategories,
       };
       onUpdateInspection(updatedRecord);
     } else {
@@ -282,6 +404,9 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
         scorePercentage,
         findingDetails,
         status,
+        itemStatuses,
+        itemNotes,
+        checklistCategories,
       };
 
       onAddInspection(newRecord);
@@ -301,7 +426,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
     const headers = [
       'รหัสการตรวจ',
       'วันที่ตรวจ',
-      'พื้นที่เข้าตรวจ (Area)',
+      'ทะเบียนรถ',
       'ทีมผู้ตรวจ',
       'หมวดหมู่การตรวจ',
       'ผลการตรวจ (ผ่าน/ทั้งหมด)',
@@ -496,7 +621,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
           <thead>
             <tr>
               <th style="width: 10%;">วันที่ / รหัส</th>
-              <th style="width: 18%;">พื้นที่เข้าตรวจ (Area)</th>
+              <th style="width: 18%;">ทะเบียนรถ</th>
               <th style="width: 18%;">ประเภทการตรวจ</th>
               <th style="width: 12%; text-align: center;">คะแนน (%)</th>
               <th style="width: 30%;">ข้อพบเห็นและการแก้ไข</th>
@@ -561,6 +686,80 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
       return;
     }
 
+    const categoriesToRender = (item.checklistCategories && item.checklistCategories.length > 0)
+      ? item.checklistCategories
+      : checklistCategories;
+
+    const statuses = item.itemStatuses || {};
+    const notes = item.itemNotes || {};
+
+    // Build checklist rows table
+    let checklistTableHtml = `
+      <div class="box" style="margin-top:16px;">
+        <div class="box-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>📋 รายการและหัวข้อประเมินความปลอดภัยที่ทำการตรวจ (Inspected Items Checklist)</span>
+          <span style="font-size:11px; font-weight:normal; color:#475569;">
+            ผ่าน ${item.passCheck} / ทั้งหมด ${item.totalCheck} ข้อ
+          </span>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px;">
+          <thead>
+            <tr style="background: #e2e8f0; text-align: left; color: #0f172a;">
+              <th style="border: 1px solid #cbd5e1; padding: 6px 8px; width: 6%; text-align: center;">ลำดับ</th>
+              <th style="border: 1px solid #cbd5e1; padding: 6px 8px;">รายการ / หัวข้อการตรวจประเมิน</th>
+              <th style="border: 1px solid #cbd5e1; padding: 6px 8px; width: 14%; text-align: center;">ผลการตรวจ</th>
+              <th style="border: 1px solid #cbd5e1; padding: 6px 8px; width: 25%;">หมายเหตุ / ข้อสังเกต</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+
+    categoriesToRender.forEach((cat, cIdx) => {
+      checklistTableHtml += `
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="4" style="border: 1px solid #cbd5e1; padding: 6px 8px; color: #0f172a;">
+            ${cat.category}
+          </td>
+        </tr>
+      `;
+
+      cat.items.forEach((itemText, iIdx) => {
+        const key = `${cIdx}-${iIdx}`;
+        const st = statuses[key] || 'PASS';
+        const nt = notes[key] || '';
+
+        let statusBadge = '<span style="color: #15803d; font-weight: bold;">✓ ผ่าน</span>';
+        if (st === 'FAIL') {
+          statusBadge = '<span style="color: #dc2626; font-weight: bold;">✗ ไม่ผ่าน</span>';
+        } else if (st === 'NA') {
+          statusBadge = '<span style="color: #64748b; font-weight: normal;">- N/A</span>';
+        }
+
+        checklistTableHtml += `
+          <tr>
+            <td style="border: 1px solid #e2e8f0; padding: 5px 8px; text-align: center; color: #64748b;">
+              ${cIdx + 1}.${iIdx + 1}
+            </td>
+            <td style="border: 1px solid #e2e8f0; padding: 5px 8px; color: #334155;">
+              ${itemText}
+            </td>
+            <td style="border: 1px solid #e2e8f0; padding: 5px 8px; text-align: center;">
+              ${statusBadge}
+            </td>
+            <td style="border: 1px solid #e2e8f0; padding: 5px 8px; color: #475569;">
+              ${nt || (st === 'FAIL' ? 'พบข้อสังเกต' : '-')}
+            </td>
+          </tr>
+        `;
+      });
+    });
+
+    checklistTableHtml += `
+          </tbody>
+        </table>
+      </div>
+    `;
+
     const htmlContent = `
       <!DOCTYPE html>
       <html lang="th">
@@ -577,7 +776,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
           .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 16px; background: #fff; }
           .box-title { font-weight: bold; color: #0f172a; font-size: 14px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 8px; }
           .score-box { font-size: 24px; font-weight: bold; color: ${item.scorePercentage >= 85 ? '#15803d' : '#b45309'}; text-align: center; padding: 12px; background: #f0fdf4; border-radius: 8px; border: 1px solid #bbf7d0; }
-          .signatures { display: flex; justify-content: space-between; margin-top: 40px; }
+          .signatures { display: flex; justify-content: space-between; margin-top: 40px; page-break-inside: avoid; }
           .sig-box { width: 45%; text-align: center; }
           .sig-line { border-bottom: 1px dotted #475569; margin-bottom: 8px; height: 50px; }
           @media print { .no-print { display: none; } body { margin: 10mm; } }
@@ -597,7 +796,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
 
         <div class="meta-grid">
           <div class="meta-item"><strong>วันที่ตรวจ:</strong> ${item.date}</div>
-          <div class="meta-item"><strong>พื้นที่เข้าตรวจ:</strong> ${item.area}</div>
+          <div class="meta-item"><strong>ทะเบียนรถ:</strong> ${item.area}</div>
           <div class="meta-item"><strong>หมวดหมู่การตรวจ:</strong> ${item.category}</div>
           <div class="meta-item"><strong>คณะผู้ตรวจประเมิน:</strong> ${item.inspector}</div>
         </div>
@@ -606,6 +805,8 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
           คะแนนที่ได้: ${item.scorePercentage}% 
           <span style="font-size:14px; font-weight:normal; color:#475569;">(${item.passCheck} จากทั้งหมด ${item.totalCheck} หัวข้อ)</span>
         </div>
+
+        ${checklistTableHtml}
 
         <div class="box" style="margin-top:16px;">
           <div class="box-title">รายละเอียดข้อพบเห็นและมาตรการแก้ไข (Findings & Actions)</div>
@@ -797,7 +998,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
             <div><strong>แผนกผู้รับผิดชอบพื้นที่:</strong> ....................................................</div>
           </div>
           <div class="info-row" style="margin-top:6px;">
-            <div style="flex:1;"><strong>พื้นที่/อาคารที่ตรวจ:</strong> ........................................................................................................................................................</div>
+            <div style="flex:1;"><strong>ทะเบียนรถที่ตรวจ:</strong> ........................................................................................................................................................</div>
           </div>
           <div class="info-row" style="margin-top:6px;">
             <div style="flex:1;"><strong>รายชื่อผู้ตรวจประเมิน:</strong> 1) ......................................................... 2) ......................................................... 3) .........................................................</div>
@@ -935,6 +1136,57 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
         </div>
       </div>
 
+      {/* Pastel KPI Stat Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-emerald-100/40 border border-emerald-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-emerald-800/80 block">รอบการตรวจทั้งหมด</span>
+            <span className="text-xl font-black text-emerald-900">{filteredInspections.length} <span className="text-xs text-emerald-600 font-medium">ครั้ง</span></span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-emerald-100/80 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-2xs">
+            <SearchCheck className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-sky-50/90 via-blue-50/50 to-sky-100/40 border border-sky-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-sky-800/80 block">คะแนนความปลอดภัยเฉลี่ย</span>
+            <span className="text-xl font-black text-sky-900">
+              {filteredInspections.length > 0 
+                ? Math.round(filteredInspections.reduce((acc, curr) => acc + curr.scorePercentage, 0) / filteredInspections.length)
+                : 0}%
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-sky-100/80 border border-sky-200 flex items-center justify-center text-sky-700 shadow-2xs">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-teal-50/90 via-cyan-50/50 to-teal-100/40 border border-teal-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-teal-800/80 block">แก้ไขเสร็จสิ้นแล้ว</span>
+            <span className="text-xl font-black text-teal-900">
+              {filteredInspections.filter(i => i.status === 'ดำเนินการเสร็จสิ้น').length} <span className="text-xs text-teal-600 font-medium">รายการ</span>
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-teal-100/80 border border-teal-200 flex items-center justify-center text-teal-700 shadow-2xs">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-100/40 border border-amber-200/80 p-3.5 rounded-xl flex items-center justify-between shadow-2xs hover:shadow-md transition-all">
+          <div>
+            <span className="text-[11px] font-bold text-amber-800/80 block">กำลังดำเนินการ</span>
+            <span className="text-xl font-black text-amber-900">
+              {filteredInspections.filter(i => i.status === 'กำลังดำเนินการ').length} <span className="text-xs text-amber-700 font-medium">รายการ</span>
+            </span>
+          </div>
+          <div className="w-9 h-9 rounded-xl bg-amber-100/80 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
       {/* List & Search */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
         <div className="p-4 border-b border-slate-200 flex justify-between items-center">
@@ -942,7 +1194,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
-              placeholder="ค้นหาพื้นที่ตรวจ, ผู้ตรวจ หรือหมวดหมู่..."
+              placeholder="ค้นหาทะเบียนรถ, ผู้ตรวจ หรือประเภทการตรวจ..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
@@ -956,7 +1208,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
             <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-4">วันที่ / รหัส</th>
-                <th className="py-3 px-3">พื้นที่ที่เข้าตรวจ (Area)</th>
+                <th className="py-3 px-3">ทะเบียนรถ</th>
                 <th className="py-3 px-4">ประเภทการตรวจ</th>
                 <th className="py-3 px-3 text-center">คะแนนความปลอดภัย (%)</th>
                 <th className="py-3 px-4">ข้อพบเห็นและการแก้ไข (Findings & Actions)</th>
@@ -974,7 +1226,7 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
 
                   <td className="py-3 px-3 font-semibold text-slate-800">
                     <div className="flex items-center">
-                      <Building className="w-3.5 h-3.5 mr-1 text-slate-500" />
+                      <Truck className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
                       {item.area}
                     </div>
                     <div className="text-[10px] text-slate-500 font-normal mt-0.5">ผู้ตรวจ: {item.inspector}</div>
@@ -1051,29 +1303,49 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-2xl text-slate-800">
-            <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center">
-              <SearchCheck className="w-5 h-5 text-emerald-600 mr-2" />
-              {editingItem ? 'แก้ไขผลการตรวจประเมินความปลอดภัย' : 'บันทึกผลการตรวจประเมินความปลอดภัย'}
-            </h3>
-
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="block text-slate-700 font-medium mb-1">พื้นที่เข้าตรวจ (Area) *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="เช่น อาคารโรงงาน 1 / คลังสินค้า"
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
-                />
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full p-6 shadow-2xl text-slate-800 my-6 max-h-[90vh] flex flex-col">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200 mb-4 shrink-0">
+              <div className="flex items-center space-x-2.5">
+                <div className="p-2 bg-emerald-100 rounded-xl text-emerald-700">
+                  <SearchCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    {editingItem ? 'แก้ไขผลการตรวจประเมินความปลอดภัย' : 'บันทึกผลการตรวจประเมินความปลอดภัย'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    กรอกข้อมูลการตรวจ และสามารถติ๊กเลือกผลตรวจ [ผ่าน / ไม่ผ่าน / N/A] รายข้อในแบบฟอร์มได้ทันที
+                  </p>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto space-y-5 pr-1 text-xs">
+              {/* Top General Info Section */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div className="md:col-span-1">
+                  <label className="block text-slate-700 font-semibold mb-1">ทะเบียนรถ *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="เช่น 70-1234 กทม. / 1กข-5678"
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500 font-medium"
+                  />
+                </div>
+
                 <div>
-                  <label className="block text-slate-700 font-medium mb-1">ทีมผู้ตรวจประเมิน</label>
+                  <label className="block text-slate-700 font-semibold mb-1">ทีมผู้ตรวจประเมิน</label>
                   <input
                     type="text"
                     value={inspector}
@@ -1083,79 +1355,246 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-medium mb-1">ประเภทการตรวจ</label>
+                  <label className="block text-slate-700 font-semibold mb-1">ประเภทการตรวจ</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500 font-medium"
                   >
-                    <option value="การตรวจความปลอดภัยประจำเดือน (Monthly Safety Audit)">การตรวจความปลอดภัยประจำเดือน</option>
-                    <option value="การตรวจ 5ส และความปลอดภัย">การตรวจ 5ส และความปลอดภัย</option>
-                    <option value="การตรวจความปลอดภัยระบบอัคคีภัย">การตรวจความปลอดภัยระบบอัคคีภัย</option>
-                    <option value="การตรวจไซต์งานผู้รับเหมา">การตรวจไซต์งานผู้รับเหมา</option>
+                    <option value="การตรวจประจำวัน">การตรวจประจำวัน</option>
+                    <option value="การตรวจประจำเดือน">การตรวจประจำเดือน</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-700 font-medium mb-1">จำนวนข้อที่ตรวจทั้งหมด</label>
-                  <input
-                    type="number"
-                    value={totalCheck}
-                    onChange={(e) => setTotalCheck(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
-                  />
+              {/* Embedded Interactive Checklist Section */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                  <div className="flex items-center space-x-2">
+                    <CheckSquare className="w-5 h-5 text-emerald-600" />
+                    <div>
+                      <h4 className="font-bold text-slate-900 text-sm">
+                        แบบฟอร์มรายการตรวจความปลอดภัย (Interactive Inspection Checklist)
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        ติ๊กเลือก [ผ่าน / ไม่ผ่าน / N/A] เพื่อคำนวณคะแนนและสรุปผลให้อัตโนมัติ
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      type="button"
+                      onClick={handlePassAllChecklist}
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center space-x-1 cursor-pointer transition-colors shadow-2xs"
+                      title="ตั้งค่าทุกข้อเป็นผ่านเกณฑ์ทั้งหมด"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>ติ๊กผ่านทั้งหมด</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetChecklistStatus}
+                      className="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-medium flex items-center space-x-1 cursor-pointer transition-colors"
+                      title="คืนค่าผลการตรวจย่อยเป็นเริ่มต้น"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>รีเซ็ต</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live Scores Bar */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 bg-white p-3 rounded-xl border border-slate-200 text-center shadow-2xs">
+                  <div className="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-medium">ข้อที่ตรวจทั้งหมด</div>
+                    <div className="text-base font-bold text-slate-800">{totalCheck} ข้อ</div>
+                  </div>
+                  <div className="bg-emerald-50 p-2 rounded-lg border border-emerald-200">
+                    <div className="text-[10px] text-emerald-700 font-semibold">ผ่านเกณฑ์</div>
+                    <div className="text-base font-bold text-emerald-700">{passCheck} ข้อ</div>
+                  </div>
+                  <div className="bg-rose-50 p-2 rounded-lg border border-rose-200">
+                    <div className="text-[10px] text-rose-700 font-semibold">ไม่ผ่านเกณฑ์</div>
+                    <div className="text-base font-bold text-rose-700">{Math.max(0, totalCheck - passCheck)} ข้อ</div>
+                  </div>
+                  <div className="bg-indigo-50 p-2 rounded-lg border border-indigo-200">
+                    <div className="text-[10px] text-indigo-700 font-semibold">คะแนนประเมินรวม</div>
+                    <div className="text-base font-bold text-indigo-700">
+                      {totalCheck > 0 ? Math.round((passCheck / totalCheck) * 100) : 100}%
+                    </div>
+                  </div>
+                </div>
+
+                {/* Scrollable Categories List */}
+                <div className="max-h-[380px] overflow-y-auto space-y-3 pr-1">
+                  {checklistCategories.map((cat, cIdx) => {
+                    const isCollapsed = collapsedCategories[cat.id];
+
+                    return (
+                      <div key={cat.id} className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5 shadow-2xs">
+                        <div
+                          className="flex items-center justify-between cursor-pointer select-none"
+                          onClick={() => setCollapsedCategories(prev => ({ ...prev, [cat.id]: !prev[cat.id] }))}
+                        >
+                          <h5 className="font-bold text-xs text-emerald-800 flex items-center space-x-1.5">
+                            <span>{cat.category}</span>
+                          </h5>
+                          <div className="flex items-center space-x-1.5 text-slate-400">
+                            <span className="text-[11px] text-slate-500 font-medium">({cat.items.length} ข้อ)</span>
+                            {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                          </div>
+                        </div>
+
+                        {!isCollapsed && (
+                          <div className="space-y-2 pt-1 border-t border-slate-100">
+                            {cat.items.map((itemText, iIdx) => {
+                              const key = `${cIdx}-${iIdx}`;
+                              const currentStatus = itemStatuses[key] || 'PASS';
+                              const currentNote = itemNotes[key] || '';
+
+                              return (
+                                <div key={iIdx} className={`p-2.5 rounded-xl border transition-all ${
+                                  currentStatus === 'PASS' 
+                                    ? 'bg-emerald-50/40 border-emerald-200' 
+                                    : currentStatus === 'FAIL' 
+                                    ? 'bg-rose-50/90 border-rose-300 shadow-2xs' 
+                                    : 'bg-slate-50 border-slate-200 opacity-75'
+                                }`}>
+                                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <div className="flex-1 text-xs text-slate-800 font-medium leading-relaxed">
+                                      {itemText}
+                                    </div>
+
+                                    {/* Ticking Controls */}
+                                    <div className="flex items-center space-x-1 shrink-0 self-end sm:self-auto">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetItemStatus(key, 'PASS')}
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center space-x-1 ${
+                                          currentStatus === 'PASS'
+                                            ? 'bg-emerald-600 text-white shadow-xs'
+                                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+                                        }`}
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>ผ่าน</span>
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetItemStatus(key, 'FAIL')}
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center space-x-1 ${
+                                          currentStatus === 'FAIL'
+                                            ? 'bg-rose-600 text-white shadow-xs'
+                                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-700'
+                                        }`}
+                                      >
+                                        <XCircle className="w-3.5 h-3.5" />
+                                        <span>ไม่ผ่าน</span>
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetItemStatus(key, 'NA')}
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                          currentStatus === 'NA'
+                                            ? 'bg-slate-600 text-white shadow-xs'
+                                            : 'bg-white border border-slate-200 text-slate-500 hover:bg-slate-100'
+                                        }`}
+                                      >
+                                        <span>N/A</span>
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Defect Note Input if FAIL */}
+                                  {currentStatus === 'FAIL' && (
+                                    <div className="mt-2 pt-2 border-t border-rose-200 flex items-center space-x-2">
+                                      <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+                                      <input
+                                        type="text"
+                                        placeholder="ระบุรายละเอียดข้อพบเห็น/จุดชำรุดเพิ่มเติม..."
+                                        value={currentNote}
+                                        onChange={(e) => handleSetItemNote(key, e.target.value)}
+                                        className="flex-1 bg-white border border-rose-300 rounded-lg px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:border-rose-500"
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Findings Summary & Manual Overrides */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">จำนวนข้อที่ตรวจทั้งหมด (ปรับแก้ได้)</label>
+                    <input
+                      type="number"
+                      value={totalCheck}
+                      onChange={(e) => setTotalCheck(Number(e.target.value))}
+                      className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500 font-semibold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">จำนวนข้อที่ผ่านเกณฑ์ (ปรับแก้ได้)</label>
+                    <input
+                      type="number"
+                      value={passCheck}
+                      onChange={(e) => setPassCheck(Number(e.target.value))}
+                      className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500 font-semibold text-emerald-700"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">สถานะการแก้ไข</label>
+                    <select
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as 'ดำเนินการเสร็จสิ้น' | 'กำลังดำเนินการ')}
+                      className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500 font-semibold"
+                    >
+                      <option value="ดำเนินการเสร็จสิ้น">ดำเนินการเสร็จสิ้น</option>
+                      <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-medium mb-1">จำนวนข้อที่ผ่านเกณฑ์</label>
-                  <input
-                    type="number"
-                    value={passCheck}
-                    onChange={(e) => setPassCheck(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
+                  <label className="block text-slate-700 font-semibold mb-1">รายละเอียดข้อพบเห็นและการแก้ไข (Findings) *</label>
+                  <textarea
+                    required
+                    rows={3}
+                    placeholder="สรุปข้อพบเห็นจากการตรวจประเมิน..."
+                    value={findingDetails}
+                    onChange={(e) => setFindingDetails(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:border-emerald-500 leading-relaxed"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-slate-700 font-medium mb-1">รายละเอียดข้อพบเห็นและการแก้ไข (Findings) *</label>
-                <textarea
-                  required
-                  rows={3}
-                  placeholder="เช่น พบสายไฟชำรุด 1 จุด ได้แก้ไขเปลี่ยนใหม่เรียบร้อย"
-                  value={findingDetails}
-                  onChange={(e) => setFindingDetails(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-700 font-medium mb-1">สถานะ</label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as 'ดำเนินการเสร็จสิ้น' | 'กำลังดำเนินการ')}
-                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-800 focus:outline-none focus:border-emerald-500"
-                >
-                  <option value="ดำเนินการเสร็จสิ้น">ดำเนินการเสร็จสิ้น</option>
-                  <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
-                </select>
-              </div>
-
-              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200">
+              <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors cursor-pointer font-semibold shadow-xs"
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-colors cursor-pointer shadow-xs flex items-center space-x-1.5"
                 >
-                  {editingItem ? 'บันทึกการแก้ไข' : 'บันทึกผลการตรวจ'}
+                  <SearchCheck className="w-4 h-4" />
+                  <span>{editingItem ? 'บันทึกการแก้ไข' : 'บันทึกผลการตรวจ'}</span>
                 </button>
               </div>
             </form>
@@ -1429,6 +1868,47 @@ export const SafetyInspectionView: React.FC<SafetyInspectionViewProps> = ({
                   <span>พิมพ์แบบฟอร์มเปล่า (PDF / Paper)</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {deleteConfirmItem && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center space-x-3 text-rose-600 mb-2">
+              <div className="p-2.5 bg-rose-100 rounded-full">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">ยืนยันการลบรายงานการตรวจ</h3>
+                <p className="text-xs text-slate-500">คุณต้องการลบข้อมูลนี้ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 my-4 text-xs space-y-1">
+              <p className="text-slate-500 font-medium">ทะเบียนรถ: <span className="text-slate-800 font-bold">{deleteConfirmItem.area}</span></p>
+              <p className="text-slate-500 font-medium">ประเภทการตรวจ: <span className="text-slate-800 font-bold">{deleteConfirmItem.category}</span></p>
+              <p className="text-slate-500 font-medium">วันที่: <span className="text-slate-800 font-bold">{deleteConfirmItem.date}</span></p>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmItem(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={() => {
+                  onDeleteInspection(deleteConfirmItem.id);
+                  setDeleteConfirmItem(null);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
+              >
+                ยืนยันลบข้อมูล
+              </button>
             </div>
           </div>
         </div>

@@ -1,5 +1,16 @@
 import React, { useState, useRef } from 'react';
 import { 
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  Cell,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  CartesianGrid,
+} from 'recharts';
+import { 
   Activity, 
   Plus, 
   Search, 
@@ -26,11 +37,14 @@ import {
   FolderOpen,
   Eye,
   Info,
-  Coins
+  Coins,
+  BarChart3,
+  Zap,
+  Map,
 } from 'lucide-react';
 import { AccidentRecord, InjurySeverity, StatusType } from '../types';
 import { exportToStyledExcel } from '../utils/excelExporter';
-import { isDateMatchingSelection } from '../utils/dateUtils';
+import { isDateMatchingSelection, TIME_PERIOD_CONFIGS, getTimePeriodKey } from '../utils/dateUtils';
 import { openAccidentPdfWindow } from '../utils/pdfGenerator';
 
 interface AccidentIncidentViewProps {
@@ -53,6 +67,19 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFleet, setSelectedFleet] = useState<string>('ทั้งหมด');
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
+  const [timePeriodGroupFilter, setTimePeriodGroupFilter] = useState<string>('ALL');
+  const [timePeriodChartMode, setTimePeriodChartMode] = useState<'SEVERITY' | 'FLEET'>('SEVERITY');
+
+  const getAccidentWorkGroupKey = (a: AccidentRecord): string => {
+    const f = (a.fleet || a.department || '').toLowerCase();
+    const cg = (a.contactGroup || '').toLowerCase();
+
+    if (f.includes('สระบุรี') || cg.includes('ภาคเหนือ')) return 'SARABURI';
+    if (f.includes('สุราษฎร์') || cg.includes('1.19.2566')) return 'SURAT';
+    if (f.includes('สงขลา')) return 'SONGKHLA';
+    if (f.includes('อากาศยาน') || cg.includes('อากาศยาน') || cg.includes('1.22.2566')) return 'AVIA';
+    return 'OTHER';
+  };
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AccidentRecord | null>(null);
   const [detailModalItem, setDetailModalItem] = useState<AccidentRecord | null>(null);
@@ -69,6 +96,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
   const [timeOfDay, setTimeOfDay] = useState('10:00');
   const [hotSpot, setHotSpot] = useState('');
   const [incidentType, setIncidentType] = useState('ความผิดคู่กรณี');
+  const [hazardLevel, setHazardLevel] = useState<string>('ไม่มีผลกระทบ');
   const [severity, setSeverity] = useState<InjurySeverity>('NLTI');
   const [lostDays, setLostDays] = useState(0);
   const [damageCost, setDamageCost] = useState<number>(0);
@@ -145,7 +173,99 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
     FAULT_ฝ่ายผิด: { title: 'รายงานกรณีฝ่ายผิด (ผู้ขนส่งเป็นฝ่ายผิด)', badge: 'ฝ่ายผิด', desc: 'รายการอุบัติเหตุที่พนักงานขนส่งเป็นฝ่ายผิด' },
     FAULT_ประมาทร่วม: { title: 'รายงานกรณีประมาทร่วม', badge: 'ประมาทร่วม', desc: 'รายการอุบัติเหตุที่ผลตัดสินสรุปเป็นประมาทร่วม' },
     FUEL_LEAK: { title: 'รายงานอุบัติเหตุที่มีน้ำมันรั่วไหล', badge: 'น้ำมันรั่วไหล', desc: 'รายการอุบัติเหตุที่มีน้ำมันรั่วไหลสู่สิ่งแวดล้อม' },
+    'TIME_00:00-05:59': { title: 'รายงานอุบัติเหตุช่วงเวลา 00:00 - 05:59 น.', badge: '00:00-05:59', desc: 'รายการอุบัติเหตุที่เกิดขึ้นในช่วงรอบดึก / เช้าตรู่' },
+    'TIME_06:00-11:59': { title: 'รายงานอุบัติเหตุช่วงเวลา 06:00 - 11:59 น.', badge: '06:00-11:59', desc: 'รายการอุบัติเหตุที่เกิดขึ้นในช่วงเช้า / สาย' },
+    'TIME_12:00-17:59': { title: 'รายงานอุบัติเหตุช่วงเวลา 12:00 - 17:59 น.', badge: '12:00-17:59', desc: 'รายการอุบัติเหตุที่เกิดขึ้นในช่วงบ่าย / เย็น' },
+    'TIME_18:00-23:59': { title: 'รายงานอุบัติเหตุช่วงเวลา 18:00 - 23:59 น.', badge: '18:00-23:59', desc: 'รายการอุบัติเหตุที่เกิดขึ้นในช่วงค่ำ / กลางคืน' },
   };
+
+  // Time Period chart data
+  const timePeriodAccidents = timePeriodGroupFilter === 'ALL'
+    ? filteredAccidents
+    : filteredAccidents.filter(a => getAccidentWorkGroupKey(a) === timePeriodGroupFilter);
+
+  const timePeriodChartData = TIME_PERIOD_CONFIGS.map(cfg => {
+    const periodAccs = timePeriodAccidents.filter(a => getTimePeriodKey(a.timePeriod, a.timeOfDay) === cfg.key);
+    const lti = periodAccs.filter(a => a.severity === 'LTI').length;
+    const nlti = periodAccs.filter(a => a.severity === 'NLTI').length;
+    const saraburi = periodAccs.filter(a => getAccidentWorkGroupKey(a) === 'SARABURI').length;
+    const surat = periodAccs.filter(a => getAccidentWorkGroupKey(a) === 'SURAT').length;
+    const songkhla = periodAccs.filter(a => getAccidentWorkGroupKey(a) === 'SONGKHLA').length;
+    const avia = periodAccs.filter(a => getAccidentWorkGroupKey(a) === 'AVIA').length;
+    const total = periodAccs.length;
+    const percent = timePeriodAccidents.length > 0 ? Math.round((total / timePeriodAccidents.length) * 100) : 0;
+
+    return {
+      periodKey: cfg.key,
+      timeLabel: cfg.label,
+      subLabel: cfg.subLabel,
+      'อุบัติเหตุรวม': total,
+      'อุบัติเหตุถึงขั้นหยุดงาน (LTI)': lti,
+      'อุบัติเหตุไม่หยุดงาน (NLTI)': nlti,
+      'กลุ่มงานสระบุรี (ภาคเหนือ)': saraburi,
+      'กลุ่มงานสุราษฎร์ธานี (ภาคใต้)': surat,
+      'กลุ่มงานสงขลา (ภาคใต้)': songkhla,
+      'กลุ่มงานน้ำมันอากาศยาน': avia,
+      'เปอร์เซ็นต์ (%)': percent,
+      color: cfg.color,
+      badgeBg: cfg.badgeBg,
+    };
+  });
+
+  const peakPeriodItem = [...timePeriodChartData].sort((a, b) => b['อุบัติเหตุรวม'] - a['อุบัติเหตุรวม'])[0];
+
+  // Data for Accident by Province/Area Chart
+  const provinceMap: { [key: string]: { total: number; lti: number; nlti: number; cost: number; lostDays: number } } = {};
+
+  filteredAccidents.forEach(a => {
+    let prov = a.province?.trim();
+    if (!prov || prov === '-' || prov === 'ไม่ระบุ') {
+      if (a.location?.includes('จ.')) {
+        prov = a.location.split('จ.')[1]?.trim().split(' ')[0] || '';
+      }
+    }
+    if (!prov || prov === '-' || prov === 'ไม่ระบุ') {
+      if (a.fleet?.includes('สระบุรี')) prov = 'สระบุรี';
+      else if (a.fleet?.includes('สุราษฎร์')) prov = 'สุราษฎร์ธานี';
+      else if (a.fleet?.includes('สงขลา')) prov = 'สงขลา';
+      else prov = 'อื่นๆ / ไม่ระบุ';
+    }
+
+    prov = prov.replace(/^จ\./, '').trim();
+
+    if (!provinceMap[prov]) {
+      provinceMap[prov] = { total: 0, lti: 0, nlti: 0, cost: 0, lostDays: 0 };
+    }
+    provinceMap[prov].total += 1;
+    if (a.severity === 'LTI') provinceMap[prov].lti += 1;
+    else provinceMap[prov].nlti += 1;
+    provinceMap[prov].cost += (a.damageCost || 0);
+    provinceMap[prov].lostDays += (a.lostDays || 0);
+  });
+
+  const provinceColorsList = ['#8b2671', '#9a3280', '#a83e8f', '#b64a9e', '#c456ad', '#cb68b7', '#d27ac0', '#d88cc9', '#de9ed2', '#e4b0db'];
+
+  const rawProvinceData = Object.keys(provinceMap).map((prov) => {
+    const item = provinceMap[prov];
+    const percent = filteredAccidents.length > 0 ? Math.round((item.total / filteredAccidents.length) * 100) : 0;
+    return {
+      province: prov,
+      'จำนวนครั้ง': item.total,
+      'LTI': item.lti,
+      'NLTI': item.nlti,
+      'เปอร์เซ็นต์ (%)': percent,
+      'มูลค่าเสียหาย': item.cost,
+      'วันสูญเสีย': item.lostDays,
+    };
+  }).sort((a, b) => b['จำนวนครั้ง'] - a['จำนวนครั้ง']);
+
+  const provinceChartData = rawProvinceData.length > 0 ? rawProvinceData : [
+    { province: 'สงขลา', 'จำนวนครั้ง': 0, 'LTI': 0, 'NLTI': 0, 'เปอร์เซ็นต์ (%)': 0, 'มูลค่าเสียหาย': 0, 'วันสูญเสีย': 0 },
+    { province: 'นครราชสีมา', 'จำนวนครั้ง': 0, 'LTI': 0, 'NLTI': 0, 'เปอร์เซ็นต์ (%)': 0, 'มูลค่าเสียหาย': 0, 'วันสูญเสีย': 0 },
+    { province: 'สระบุรี', 'จำนวนครั้ง': 0, 'LTI': 0, 'NLTI': 0, 'เปอร์เซ็นต์ (%)': 0, 'มูลค่าเสียหาย': 0, 'วันสูญเสีย': 0 },
+  ];
+
+  const topProvinceItem = provinceChartData[0];
 
   const saraburi = filteredAccidents.filter(a => (a.fleet || a.department).includes('สระบุรี'));
   const surat = filteredAccidents.filter(a => (a.fleet || a.department).includes('สุราษฎร์'));
@@ -200,6 +320,27 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
     if (activeTopic === 'FAULT_ฝ่ายผิด') return a.faultStatus === 'ฝ่ายผิด';
     if (activeTopic === 'FAULT_ประมาทร่วม') return a.faultStatus === 'ประมาทร่วม';
     if (activeTopic === 'FUEL_LEAK') return (a.fuelLeakLiters || 0) > 0;
+    if (activeTopic.startsWith('TIME_')) {
+      const pKey = activeTopic.replace('TIME_', '');
+      return getTimePeriodKey(a.timePeriod, a.timeOfDay) === pKey;
+    }
+    if (activeTopic.startsWith('PROV_')) {
+      const targetProv = activeTopic.replace('PROV_', '');
+      let prov = a.province?.trim();
+      if (!prov || prov === '-' || prov === 'ไม่ระบุ') {
+        if (a.location?.includes('จ.')) {
+          prov = a.location.split('จ.')[1]?.trim().split(' ')[0] || '';
+        }
+      }
+      if (!prov || prov === '-' || prov === 'ไม่ระบุ') {
+        if (a.fleet?.includes('สระบุรี')) prov = 'สระบุรี';
+        else if (a.fleet?.includes('สุราษฎร์')) prov = 'สุราษฎร์ธานี';
+        else if (a.fleet?.includes('สงขลา')) prov = 'สงขลา';
+        else prov = 'อื่นๆ / ไม่ระบุ';
+      }
+      prov = prov.replace(/^จ\./, '').trim();
+      return prov === targetProv;
+    }
     return true;
   });
 
@@ -227,6 +368,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
     setTimeOfDay('10:00');
     setHotSpot('');
     setIncidentType('ความผิดคู่กรณี');
+    setHazardLevel('ไม่มีผลกระทบ');
     setSeverity('NLTI');
     setLostDays(0);
     setDamageCost(0);
@@ -256,6 +398,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
     setTimeOfDay(item.timeOfDay || '10:00');
     setHotSpot(item.hotSpot || '');
     setIncidentType(item.incidentType);
+    setHazardLevel(item.hazardLevel || 'ไม่มีผลกระทบ');
     setSeverity(item.severity);
     setLostDays(item.lostDays);
     setDamageCost(item.damageCost || 0);
@@ -315,9 +458,26 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
         reportFileData: fileDataStr,
       };
       onUpdateAccident(updatedRecord);
+      if (detailModalItem && detailModalItem.id === targetRecord.id) {
+        setDetailModalItem(updatedRecord);
+      }
       setQuickAttachTargetId(null);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleRemoveQuickFile = (item: AccidentRecord) => {
+    if (confirm(`ยืนยันการลบไฟล์แนบ "${item.reportFileName}" หรือไม่?`)) {
+      const updatedRecord: AccidentRecord = {
+        ...item,
+        reportFileName: undefined,
+        reportFileData: undefined,
+      };
+      onUpdateAccident(updatedRecord);
+      if (detailModalItem && detailModalItem.id === item.id) {
+        setDetailModalItem(updatedRecord);
+      }
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -338,8 +498,10 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
         location,
         province,
         timeOfDay,
+        timePeriod: getTimePeriodKey(undefined, timeOfDay),
         hotSpot,
         incidentType,
+        hazardLevel: hazardLevel || 'ไม่มีผลกระทบ',
         severity,
         lostDays: severity === 'LTI' ? (lostDays || 1) : 0,
         damageCost: Number(damageCost) || 0,
@@ -373,8 +535,10 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
         location,
         province,
         timeOfDay,
+        timePeriod: getTimePeriodKey(undefined, timeOfDay),
         hotSpot,
         incidentType,
+        hazardLevel: hazardLevel || 'ไม่มีผลกระทบ',
         severity,
         lostDays: severity === 'LTI' ? (lostDays || 1) : 0,
         damageCost: Number(damageCost) || 0,
@@ -408,6 +572,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
       'สถานที่เกิดเหตุ',
       'จังหวัด',
       'เวลาที่เกิดเหตุ',
+      'ประเภทอันตราย',
       'ประเภทอุบัติเหตุ',
       'ผลตัดสินความรับผิด',
       'ระดับความรุนแรง',
@@ -435,6 +600,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
         a.location,
         a.province || '-',
         a.timeOfDay || '-',
+        a.hazardLevel || 'ไม่มีผลกระทบ',
         a.incidentType,
         a.faultStatus || '-',
         { text: a.severity, badgeStyle, align: 'center' as const },
@@ -605,7 +771,215 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
         </div>
       </div>
 
-      <div className="space-y-4">
+      {/* Accident by Time Period Analytics & Filter Card */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center">
+              <Clock className="w-5 h-5 text-indigo-600 mr-2 shrink-0" />
+              <span>สถิติอุบัติเหตุจำแนกตามช่วงเวลา (Accident by Time Period)</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              คลิกเลือกช่วงเวลาเพื่อกรองตารางรายการอุบัติเหตุเฉพาะช่วงเวลานั้นๆ
+            </p>
+          </div>
+          {peakPeriodItem && peakPeriodItem['อุบัติเหตุรวม'] > 0 && (
+            <div className="flex items-center space-x-1.5 bg-rose-50 border border-rose-200 text-rose-800 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">
+              <Zap className="w-4 h-4 text-rose-600 fill-rose-500 shrink-0" />
+              <span>ช่วงเวลาเสี่ยงสูงสุด: <strong className="text-rose-700">{peakPeriodItem.timeLabel}</strong> ({peakPeriodItem['อุบัติเหตุรวม']} ครั้ง / {peakPeriodItem['เปอร์เซ็นต์ (%)']}%)</span>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {/* Bar Chart (2 columns) */}
+          <div className="lg:col-span-2 bg-slate-50/60 p-3.5 rounded-xl border border-slate-100">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-bold text-slate-700 flex items-center">
+                <BarChart3 className="w-4 h-4 text-sky-600 mr-1.5" />
+                กราฟแสดงจำนวนอุบัติเหตุ LTI / NLTI ตามช่วงเวลา
+              </span>
+              <span className="text-[11px] text-slate-400">หน่วย: ครั้ง</span>
+            </div>
+            <div className="h-48 w-full pt-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={timePeriodChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="timeLabel" stroke="#475569" fontSize={10} tickLine={false} />
+                  <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '8px', color: '#0f172a', fontSize: '11px' }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '4px' }} />
+                  <Bar dataKey="อุบัติเหตุถึงขั้นหยุดงาน (LTI)" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="อุบัติเหตุไม่หยุดงาน (NLTI)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Quick Filter Buttons per Time Period (1 column) */}
+          <div className="space-y-2 flex flex-col justify-center">
+            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-0.5 flex items-center">
+              <ShieldAlert className="w-3.5 h-3.5 text-indigo-600 mr-1.5" />
+              กรองตารางตามช่วงเวลา
+            </span>
+            {timePeriodChartData.map((item) => {
+              const topicKey = `TIME_${item.periodKey}`;
+              const isSelected = activeTopic === topicKey;
+
+              return (
+                <button
+                  key={item.periodKey}
+                  onClick={() => setActiveTopic(isSelected ? 'ALL' : topicKey)}
+                  className={`w-full p-2.5 rounded-xl border transition-all text-left flex items-center justify-between cursor-pointer ${
+                    isSelected
+                      ? 'bg-indigo-600 text-white border-indigo-700 shadow-md ring-2 ring-indigo-300'
+                      : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <div
+                      className={`w-3 h-3 rounded-full shrink-0 ${isSelected ? 'bg-white' : ''}`}
+                      style={{ backgroundColor: isSelected ? undefined : item.color }}
+                    ></div>
+                    <div>
+                      <p className={`text-xs font-bold ${isSelected ? 'text-white' : 'text-slate-900'}`}>{item.timeLabel}</p>
+                      <p className={`text-[10px] ${isSelected ? 'text-indigo-100' : 'text-slate-500'}`}>{item.subLabel}</p>
+                    </div>
+                  </div>
+                  <div className="text-right flex items-center space-x-2">
+                    <span className={`text-xs font-black ${isSelected ? 'text-white' : 'text-slate-900'}`}>
+                      {item['อุบัติเหตุรวม']} <span className={`text-[10px] font-normal ${isSelected ? 'text-indigo-200' : 'text-slate-500'}`}>ครั้ง</span>
+                    </span>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                      isSelected ? 'bg-white/20 text-white border-white/30' : item.badgeBg
+                    }`}>
+                      {item['เปอร์เซ็นต์ (%)']}%
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      {/* Accident Statistics by Province/Area Analytics & Interactive Filter Card */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center">
+              <MapPin className="w-5 h-5 text-fuchsia-700 mr-2 shrink-0" />
+              <span>สถิติการเกิดอุบัติเหตุรายจังหวัด/พื้นที่</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              คลิกเลือกจังหวัดด้านขวาหรือแท่งกราฟเพื่อกรองรายการอุบัติเหตุในพื้นที่นั้นๆ
+            </p>
+          </div>
+          {topProvinceItem && topProvinceItem['จำนวนครั้ง'] > 0 && (
+            <div className="flex items-center space-x-1.5 bg-fuchsia-50 border border-fuchsia-200 text-fuchsia-900 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">
+              <Map className="w-4 h-4 text-fuchsia-700 shrink-0" />
+              <span>พื้นที่เกิดอุบัติเหตุสูงสุด: <strong className="text-fuchsia-800">{topProvinceItem.province}</strong> ({topProvinceItem['จำนวนครั้ง']} ครั้ง / {topProvinceItem['เปอร์เซ็นต์ (%)']}%)</span>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {/* Horizontal Bar Chart (2 columns) */}
+          <div className="lg:col-span-2 bg-slate-50/60 p-3.5 rounded-xl border border-slate-100">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-bold text-slate-700 flex items-center">
+                <BarChart3 className="w-4 h-4 text-fuchsia-700 mr-1.5" />
+                กราฟแสดงจำนวนอุบัติเหตุสะสมแยกรายจังหวัด
+              </span>
+              <span className="text-[11px] text-slate-400">หน่วย: ครั้ง</span>
+            </div>
+            <div className="h-64 w-full pt-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  layout="vertical"
+                  data={provinceChartData}
+                  margin={{ top: 5, right: 20, left: 20, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <XAxis type="number" stroke="#64748b" fontSize={10} allowDecimals={false} tickLine={false} />
+                  <YAxis
+                    type="category"
+                    dataKey="province"
+                    stroke="#334155"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={{ stroke: '#cbd5e1' }}
+                    width={100}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '8px', color: '#0f172a', fontSize: '11px' }}
+                    formatter={(val: any) => [`${val} ครั้ง`, 'จำนวนอุบัติเหตุ']}
+                  />
+                  <Bar dataKey="จำนวนครั้ง" fill="#8b2671" radius={[0, 4, 4, 0]} barSize={16}>
+                    {provinceChartData.map((entry, index) => {
+                      const colorIndex = Math.min(index, provinceColorsList.length - 1);
+                      return (
+                        <Cell
+                          key={`cell-p-${index}`}
+                          fill={provinceColorsList[colorIndex]}
+                          className="cursor-pointer hover:opacity-80 transition-opacity"
+                          onClick={() => {
+                            const topicKey = `PROV_${entry.province}`;
+                            setActiveTopic(activeTopic === topicKey ? 'ALL' : topicKey);
+                          }}
+                        />
+                      );
+                    })}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Quick Filter Buttons per Province (1 column) */}
+          <div className="space-y-1.5 flex flex-col justify-center max-h-72 overflow-y-auto pr-1">
+            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-0.5 flex items-center">
+              <MapPin className="w-3.5 h-3.5 text-fuchsia-700 mr-1.5" />
+              กรองตารางตามจังหวัด
+            </span>
+            {provinceChartData.map((item, idx) => {
+              const topicKey = `PROV_${item.province}`;
+              const isSelected = activeTopic === topicKey;
+              const colorIndex = Math.min(idx, provinceColorsList.length - 1);
+
+              return (
+                <button
+                  key={item.province}
+                  onClick={() => setActiveTopic(isSelected ? 'ALL' : topicKey)}
+                  className={`w-full p-2 rounded-xl border transition-all text-left flex items-center justify-between cursor-pointer ${
+                    isSelected
+                      ? 'bg-fuchsia-800 text-white border-fuchsia-900 shadow-md ring-2 ring-fuchsia-300'
+                      : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <div
+                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${isSelected ? 'bg-white' : ''}`}
+                      style={{ backgroundColor: isSelected ? undefined : provinceColorsList[colorIndex] }}
+                    ></div>
+                    <span className={`text-xs font-bold ${isSelected ? 'text-white' : 'text-slate-900'}`}>{item.province}</span>
+                  </div>
+                  <div className="text-right flex items-center space-x-1.5">
+                    <span className={`text-xs font-black ${isSelected ? 'text-white' : 'text-slate-900'}`}>
+                      {item['จำนวนครั้ง']} <span className={`text-[10px] font-normal ${isSelected ? 'text-fuchsia-200' : 'text-slate-500'}`}>ครั้ง</span>
+                    </span>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                      isSelected ? 'bg-white/20 text-white border-white/30' : 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200'
+                    }`}>
+                      {item['เปอร์เซ็นต์ (%)']}%
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
         {/* Fleet Filter Tabs & Search Bar */}
         <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 border-b border-slate-200">
           <div className="flex items-center space-x-2">
@@ -670,7 +1044,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                 <tr>
                   <th className="py-3 px-3">1. วันที่ / เวลา / รหัส</th>
                   <th className="py-3 px-3">2. ฟลีท / พขร. / ทะเบียน</th>
-                  <th className="py-3 px-3">3. กลุ่มงาน (WORK GROUP)</th>
+                  <th className="py-3 px-3">3. กลุ่มงาน / ประเภทอันตราย</th>
                   <th className="py-3 px-3">4. สถานที่ / จังหวัด</th>
                   <th className="py-3 px-3 text-center">5. รายละเอียดข้อมูล</th>
                 </tr>
@@ -713,11 +1087,22 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                       )}
                     </td>
 
-                    {/* 3. Work Group */}
+                    {/* 3. Work Group & Hazard Level */}
                     <td className="py-3.5 px-3 text-slate-800 max-w-[240px]">
                       <span className="inline-block text-[11px] font-semibold text-purple-900 bg-purple-50/90 border border-purple-200 px-2.5 py-1 rounded-lg leading-snug">
                         {item.contactGroup || item.department || '-'}
                       </span>
+                      <div className="mt-1 flex items-center gap-1">
+                        <span className="text-[10px] text-slate-500 font-medium">ประเภทอันตราย:</span>
+                        <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                          item.hazardLevel === 'รุนแรง' ? 'bg-rose-100 text-rose-800 border-rose-300 font-black shadow-xs' :
+                          item.hazardLevel === 'ปานกลาง' ? 'bg-amber-100 text-amber-900 border-amber-300' :
+                          item.hazardLevel === 'เล็กน้อย' ? 'bg-sky-100 text-sky-800 border-sky-300' :
+                          'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}>
+                          {item.hazardLevel || 'ไม่มีผลกระทบ'}
+                        </span>
+                      </div>
                     </td>
 
                     {/* 4. Location / Province */}
@@ -733,7 +1118,7 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                       )}
                     </td>
 
-                    {/* 5. View Detail Action Button */}
+                    {/* 5. View Detail Action Button & File Attachment */}
                     <td className="py-3.5 px-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-center space-x-2">
                         <button
@@ -760,6 +1145,47 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+
+                      {/* Display attached file badge (External File Upload) */}
+                      <div className="mt-1.5 flex items-center justify-center text-[11px]">
+                        {item.reportFileName && item.reportFileData ? (
+                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-300 max-w-[210px] shadow-2xs">
+                            <a
+                              href={item.reportFileData}
+                              download={item.reportFileName}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-emerald-800 font-semibold hover:underline truncate"
+                              title={`ดาวน์โหลดไฟล์แนบจากภายนอก: ${item.reportFileName}`}
+                            >
+                              <Paperclip className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <span className="truncate">{item.reportFileName}</span>
+                            </a>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemoveQuickFile(item);
+                              }}
+                              className="text-slate-400 hover:text-rose-600 p-0.5 rounded cursor-pointer shrink-0"
+                              title="ลบไฟล์แนบ"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerQuickAttach(item);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white hover:bg-emerald-50 text-emerald-700 hover:text-emerald-800 border border-dashed border-emerald-300 hover:border-emerald-500 transition-all cursor-pointer text-[10px] font-medium"
+                            title="อัพโหลดไฟล์รายงานสอบสวนจากภายนอก (PDF, Word, รูปภาพ)"
+                          >
+                            <Paperclip className="w-3 h-3 text-emerald-600" />
+                            <span>+ แนบไฟล์รายงาน (อัพโหลดภายนอก)</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -880,8 +1306,22 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                 </div>
               </div>
 
-              {/* Incident type, Fault status & Severity */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Hazard Level, Incident type, Fault status & Severity */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-slate-800 font-bold mb-1">ประเภทอันตราย *</label>
+                  <select
+                    value={hazardLevel}
+                    onChange={(e) => setHazardLevel(e.target.value)}
+                    className="w-full bg-amber-50/70 border border-amber-300 rounded-xl p-2.5 text-slate-900 font-semibold focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="ไม่มีผลกระทบ">ไม่มีผลกระทบ</option>
+                    <option value="เล็กน้อย">เล็กน้อย</option>
+                    <option value="ปานกลาง">ปานกลาง</option>
+                    <option value="รุนแรง">รุนแรง</option>
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-slate-700 font-medium mb-1">ประเภทอุบัติเหตุ</label>
                   <input
@@ -1214,11 +1654,21 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
             {/* Modal Body */}
             <div className="py-4 space-y-4 text-xs">
               {/* Summary Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div className="bg-white p-2.5 rounded-lg border border-slate-200">
                   <span className="text-[10px] text-slate-500 font-medium block">ฟลีทขนส่ง</span>
                   <span className="font-bold text-sky-700 text-xs">
                     ฟลีท{detailModalItem.fleet || detailModalItem.department.replace('ฟลีท', '')}
+                  </span>
+                </div>
+                <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-[10px] text-slate-500 font-medium block">ประเภทอันตราย</span>
+                  <span className={`font-bold text-xs ${
+                    detailModalItem.hazardLevel === 'รุนแรง' ? 'text-rose-700 font-black' :
+                    detailModalItem.hazardLevel === 'ปานกลาง' ? 'text-amber-700' :
+                    detailModalItem.hazardLevel === 'เล็กน้อย' ? 'text-sky-700' : 'text-slate-600'
+                  }`}>
+                    {detailModalItem.hazardLevel || 'ไม่มีผลกระทบ'}
                   </span>
                 </div>
                 <div className="bg-white p-2.5 rounded-lg border border-slate-200">
@@ -1374,34 +1824,54 @@ export const AccidentIncidentView: React.FC<AccidentIncidentViewProps> = ({
                   )}
                 </div>
 
-                {detailModalItem.reportFileName ? (
-                  <div className="flex items-center justify-between bg-white border border-sky-200 p-3 rounded-xl shadow-2xs">
+                {detailModalItem.reportFileName && detailModalItem.reportFileData ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-emerald-300 p-3 rounded-xl shadow-2xs">
                     <div className="flex items-center space-x-2 truncate mr-2">
-                      <FileText className="w-4 h-4 text-sky-600 shrink-0" />
-                      <span className="text-slate-900 font-bold truncate">{detailModalItem.reportFileName}</span>
+                      <Paperclip className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <div>
+                        <span className="text-slate-900 font-bold truncate block text-xs">{detailModalItem.reportFileName}</span>
+                        <span className="text-[10px] text-emerald-700 font-medium">เอกสารแนบอัพโหลดจากภายนอก</span>
+                      </div>
                     </div>
-                    <a
-                      href={detailModalItem.reportFileData || '#'}
-                      download={detailModalItem.reportFileName}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl font-bold transition-colors cursor-pointer shrink-0 shadow-2xs text-xs"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>เปิดดู / ดาวน์โหลดเอกสาร</span>
-                    </a>
+                    <div className="flex items-center space-x-2 shrink-0">
+                      <a
+                        href={detailModalItem.reportFileData}
+                        download={detailModalItem.reportFileName}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center space-x-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold transition-colors cursor-pointer text-xs shadow-2xs"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>เปิดดู / ดาวน์โหลด</span>
+                      </a>
+                      <button
+                        onClick={() => triggerQuickAttach(detailModalItem)}
+                        className="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-100 hover:bg-sky-50 text-sky-700 border border-slate-300 rounded-xl font-medium transition-colors cursor-pointer text-xs"
+                        title="เปลี่ยนไฟล์แนบ"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-sky-600" />
+                        <span>เปลี่ยน</span>
+                      </button>
+                      <button
+                        onClick={() => handleRemoveQuickFile(detailModalItem)}
+                        className="p-1.5 bg-slate-100 hover:bg-rose-100 text-rose-600 rounded-xl transition-colors cursor-pointer"
+                        title="ลบไฟล์แนบ"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between bg-white border border-slate-200 p-3 rounded-xl text-slate-500">
-                    <span>ยังไม่มีการแนบไฟล์รายงานการสอบสวน</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 p-3 rounded-xl text-slate-500 text-xs">
+                    <span>ยังไม่มีการแนบไฟล์รายงานการสอบสวนจากภายนอก</span>
                     <button
                       onClick={() => {
                         triggerQuickAttach(detailModalItem);
                       }}
-                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-sky-50 text-sky-700 border border-slate-300 rounded-xl font-bold transition-colors cursor-pointer text-xs"
+                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl font-bold transition-colors cursor-pointer text-xs"
                     >
-                      <Upload className="w-3.5 h-3.5 text-sky-600" />
-                      <span>แนบไฟล์รายงานสอบสวน</span>
+                      <Paperclip className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>+ แนบไฟล์รายงาน (อัพโหลดภายนอก)</span>
                     </button>
                   </div>
                 )}
